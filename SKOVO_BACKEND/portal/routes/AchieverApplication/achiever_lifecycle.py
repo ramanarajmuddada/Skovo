@@ -17,6 +17,7 @@ from sqlalchemy import text
 
 from portal.models import db
 from portal.helpers.sp import call_proc, call_proc_one
+from portal.helpers import achiever_access as A
 from portal.helpers.helpers import serialize_datetime
 from portal.helpers.error_capture import capture_error
 from . import ns, logger
@@ -89,7 +90,8 @@ GUIDELINES = {
                     'Your exact rate is shown on the agreement you accept next.',
                     'Money for a booking is held until the session or cohort is delivered, then released '
                     'to your balance. You request a payout whenever you like and an admin approves it.',
-                    'Once an admin verifies your account you can create paid cohorts and set their price.',
+                    'After approval, High-Profile Achievers can create paid cohorts straight away. '
+                    'Everyone else first runs 3 free demo sessions and collects a student review for each.',
                 ],
             },
             {
@@ -123,6 +125,19 @@ GUIDELINES = {
             'Add your bank details so you can withdraw your earnings.',
             'You can request a payout any time. An admin approves it and we transfer.',
         ],
+    },
+    # Not a lifecycle state: an active Normal achiever still on free demos.
+    'demo': {
+        'title': 'Run your 3 demo sessions',
+        'summary': 'Your account is approved. Paid cohorts open after 3 free demo sessions '
+                   'that students have reviewed.',
+        'steps': [
+            'Create a free cohort, or publish a 1-on-1 for students to book. Each one is a demo.',
+            'At class time, press Start, share the check-in code, and press End session when you finish.',
+            'Ask your students to rate the session. A demo counts once it has a review.',
+            'A cancelled or missed demo, or one nobody joined, does not use up a place.',
+        ],
+        'note': None,
     },
     'suspended': {
         'title': 'Your account is suspended',
@@ -228,8 +243,11 @@ class AchieverLifecycle(Resource):
                     'locked': [s for s in ALL_SCREENS if s not in unlocked],
                 },
 
+                # category, demo_only and the demo counts
+                **A.summary(caps),
+
                 'checklist': _checklist(achiever_id, state),
-                'guidelines': guidelines_for(state),
+                'guidelines': guidelines_for('demo' if caps.get('demo_only') else state),
             }, status=200, bool=True)
 
         except Exception as e:

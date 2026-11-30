@@ -21,6 +21,7 @@ from portal.models import db
 from portal.helpers.sp import call_proc, call_proc_one
 from portal.helpers.helpers import serialize_datetime
 from portal.helpers import trust as T
+from portal.helpers import achiever_access as A
 from portal.helpers.error_capture import capture_error
 from portal.helpers.achiever_notify import (tell_achiever, achiever_url,
                                             PORTAL_PATH)
@@ -211,7 +212,8 @@ class LifecycleQueue(Resource):
                        -- one an admin typed in on the Achievers screen.
                        IFNULL(a.profile_image_url, a.avatar_url) AS photo,
                        -- So the approve dialog opens on the cap they already have.
-                       a.cohort_seat_allocation AS cohort_seats
+                       a.cohort_seat_allocation AS cohort_seats,
+                       a.category
                   FROM achievers a
                  -- Decided achievers are included when asked for, so a record
                  -- stays readable after the decision is made.
@@ -227,6 +229,7 @@ class LifecycleQueue(Resource):
                 'documents_missing_required': r[9],
                 'profile_image_url': r[10],
                 'cohort_seat_allocation': r[11],
+                'category': r[12],
                 'applied_at': serialize_datetime(r[6]) if r[6] else None,
             } for r in rows]}, status=200, bool=True)
         except Exception as e:
@@ -242,8 +245,9 @@ class ApproveApplication(Resource):
     def post(self, achiever_id):
         """PENDING -> ACTIVE. Refuses unless every required document is accepted.
 
-        Verification is the only gate: once approved the achiever can create
-        paid cohorts. Approving also sets how many seats each cohort may hold.
+        Approving also decides the category (High-Profile: paid cohorts at
+        once; Normal: 3 free reviewed demos first) and how many seats each
+        cohort may hold.
         """
         actor, err = _guard()
         if err:
@@ -265,6 +269,12 @@ class ApproveApplication(Resource):
         seats, seat_err = _parse_seats(data.get('cohort_seats'), required=False)
         if seat_err:
             return jsonify(response={'message': seat_err}, status=400, bool=False)
+        # No default: which way someone starts earning is the admin's decision.
+        category = data.get('category')
+        if category not in A.CATEGORIES:
+            return jsonify(response={
+                'message': 'Choose the category before approving: High-Profile Achiever or Normal Achiever.',
+            }, status=400, bool=False)
 
         # Only an application the achiever actually sent. Approving a draft
         # skipped their own "I'm done" step and left Applied on empty forever.
@@ -276,12 +286,16 @@ class ApproveApplication(Resource):
 
         try:
             # ── SP: sp_achiever_approve_application ──────────────────────────
-            call_proc_one('sp_achiever_approve_application', achiever_id, actor, seats)
+            call_proc_one('sp_achiever_approve_application', achiever_id, actor, seats, category)
             db.session.commit()
+            caps = A.capabilities(achiever_id)
             tell_achiever(
                 achiever_id, 'Your SKOVO application has been approved',
                 'An admin has reviewed your documents and verified your account.\n\n'
-                'You can now create paid cohorts from your portal.\n\n'
+                + ('Run 3 free demo sessions and collect a student review for each. '
+                   'Paid cohorts open as soon as the third is reviewed.\n\n'
+                   if caps.get('demo_only') else
+                   'You can now create paid cohorts from your portal.\n\n')
                 + (f'Each cohort you create is capped at {seats} student'
                    f'{"" if seats == 1 else "s"}.' if seats
                    else 'Your cohorts are uncapped.'),
@@ -296,8 +310,10 @@ class ApproveApplication(Resource):
             return jsonify(response={
                 'message': ((f'Achiever verified with {seats} seats per cohort. '
                              if seats else 'Achiever verified with unlimited seats. ')
-                            + 'They can now create paid cohorts.'),
+                            + ('They must complete 3 reviewed demo sessions before paid cohorts.'
+                               if caps.get('demo_only') else 'They can now create paid cohorts.')),
                 'cohort_seat_allocation': seats,
+                'category': category,
             }, status=200, bool=True)
         except Exception as e:
             db.session.rollback()
@@ -312,6 +328,63 @@ class ApproveApplication(Resource):
             if 'ACHIEVER_NOT_FOUND' in msg:
                 return jsonify(response={'message': 'Achiever not found.'}, status=404, bool=False)
             logger.error(f"approve application failed for {achiever_id}: {e}")
+            error_id = capture_error(e)
+            return jsonify(response={'message': 'Internal Server Error', 'error_id': error_id},
+                           status=500, bool=False)
+
+
+@ns.route('/achiever-lifecycle/<string:achiever_id>/category')
+class AchieverCategory(Resource):
+
+    @jwt_required()
+    def post(self, achiever_id):
+        """High-Profile or Normal, changed after approval. Takes effect at once.
+
+        Classes already published are left alone: students may have booked them.
+        """
+        actor, err = _guard()
+        if err:
+            return err
+        category = (request.get_json(silent=True) or {}).get('category')
+        if category not in A.CATEGORIES:
+            return jsonify(response={'message': 'category must be high_profile or normal.'},
+                           status=400, bool=False)
+        try:
+            before = A.capabilities(achiever_id)
+            # ── SP: sp_achiever_set_category ─────────────────────────────────
+            row = call_proc_one('sp_achiever_set_category', achiever_id, category, actor) or {}
+            db.session.commit()
+            caps = A.capabilities(achiever_id)
+            changed = row.get('old_category') != category
+            # Only tell them when what they can do actually moved.
+            if changed and caps.get('state') == 'active' \
+                    and bool(before.get('can_charge')) != bool(caps.get('can_charge')):
+                if caps.get('can_charge'):
+                    title = 'Paid cohorts are now open for you'
+                    body = ('An admin marked you as a High-Profile Achiever. '
+                            'You can create paid cohorts from your portal.')
+                else:
+                    d = A.summary(caps)['demos']
+                    title = 'Demo sessions are required before new paid cohorts'
+                    body = ('An admin moved your account to Normal Achiever. New paid cohorts and '
+                            f"paid bookings open after {d['required']} free demo sessions with student "
+                            f"reviews. You have {d['done']}. Classes already published are not changed.")
+                tell_achiever(achiever_id, title, body,
+                              button_url=achiever_url(PORTAL_PATH + '/cohorts'),
+                              button_label='Open your portal', type='system')
+            label = 'High-Profile Achiever' if category == A.HIGH_PROFILE else 'Normal Achiever'
+            return jsonify(response={
+                'message': f'Marked as {label}.' if changed else f'Already a {label}.',
+                **A.summary(caps), 'can_charge': bool(caps.get('can_charge')),
+            }, status=200, bool=True)
+        except Exception as e:
+            db.session.rollback()
+            msg = str(e)
+            if 'ACHIEVER_NOT_FOUND' in msg:
+                return jsonify(response={'message': 'Achiever not found.'}, status=404, bool=False)
+            if 'ACHIEVER_BANNED' in msg:
+                return jsonify(response={'message': 'This achiever is banned.'}, status=409, bool=False)
+            logger.error(f"category change failed for {achiever_id}: {e}")
             error_id = capture_error(e)
             return jsonify(response={'message': 'Internal Server Error', 'error_id': error_id},
                            status=500, bool=False)
@@ -631,6 +704,8 @@ class AchieverDossier(Resource):
                     # The Achievers detail view needs them to show the same
                     # record this screen does, without a second round trip.
                     'cohort_seat_allocation': a.get('cohort_seat_allocation'),
+                    # category, demo_only and the demo counts
+                    **A.summary(A.capabilities(achiever_id)),
                     # The other three status columns. The review screens read
                     # only `state`, so an admin could not see that a background
                     # check was never closed or that the account itself was

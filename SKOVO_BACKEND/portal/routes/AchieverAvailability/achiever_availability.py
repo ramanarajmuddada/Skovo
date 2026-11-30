@@ -11,6 +11,7 @@ from portal.models import db
 from sqlalchemy import text
 from portal.helpers.sp import call_proc, call_proc_one
 from portal.helpers import trust as T
+from portal.helpers import achiever_access as A
 from . import ns, logger
 
 DAY_NAMES = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday']
@@ -308,7 +309,8 @@ class MySessionRate(Resource):
             if not caps.get('can_charge'):
                 if rate > 0:
                     return jsonify(response={
-                        'message': 'Charging opens once an admin has verified your account.',
+                        'message': A.paid_locked_message(
+                            caps, 'Charging opens once an admin has verified your account.'),
                     }, status=400, bool=False)
                 rate = 0
             # v1: SKOVO's cancellation rules for every achiever; no per-achiever choice.
@@ -752,6 +754,8 @@ class AchieverPublicSlots(Resource):
                 d['price'], d['final_price'] = slot_final_price(s, me.get('session_rate'))
                 d['offer_type'] = s.get('offer_type')
                 d['offer_value'] = float(s['offer_value']) if s.get('offer_value') is not None else None
+                if achiever_id in A.demo_ids():
+                    d.update({'price': 0.0, 'final_price': 0.0, 'offer_type': None, 'offer_value': None})
                 out.append(d)
             return jsonify(response={'slots': out, 'total': len(out)}, status=200, bool=True)
         except Exception as e:

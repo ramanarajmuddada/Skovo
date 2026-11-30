@@ -19,6 +19,7 @@ import { StatusBadge, EmptyState, TableShell, ConfirmModal } from '../../compone
 import { Button, Skeleton, ErrorState, useToast, DateRange, FormSelect, defaultRange } from '../../components/ui/index.jsx';
 import { usePagedRows } from '../../hooks/usePagedRows';
 import { Pagination } from '../../components/ui/TableComponents';
+import DemoProgress from '../../components/achiever/DemoProgress';
 
 /** Overflow menu for a cohort card.
  *
@@ -441,6 +442,10 @@ export default function AchieverCohorts() {
   // explicit `false` as "cannot charge" — so a slow request never tells an
   // active achiever their paid cohort has to be free.
   const canCharge = lifecycle?.loading ? undefined : lifecycle?.caps?.can_charge;
+  // A Normal achiever on demos: free only, and at most three of them.
+  const demos = lifecycle?.data?.demo_only ? lifecycle.data.demos : null;
+  const demosFull = Boolean(demos) && demos.slots_left <= 0;
+  const reloadLifecycle = lifecycle?.reload;
   const [cohorts, setCohorts] = useState([]);
   const [domains, setDomains] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -495,6 +500,7 @@ export default function AchieverCohorts() {
         if (!data.bool) { setFailed(true); return; }
         const rows = data.response.cohorts || [];
         setCohorts(rows);
+        reloadLifecycle?.();   // creating, cancelling or ending moves the demo count
         rows.filter((c) => c.time_up).forEach((c) => {
           const key = `cohort-timeup-${c.id}`;
           if (sessionStorage.getItem(key)) return;
@@ -504,7 +510,7 @@ export default function AchieverCohorts() {
       })
       .catch(() => setFailed(true))
       .finally(() => setLoading(false));
-  }, [toast]);
+  }, [toast, reloadLifecycle]);
 
   useEffect(() => {
     load();
@@ -591,6 +597,7 @@ export default function AchieverCohorts() {
         onSaved={onSaved}
         commissionRate={commissionRate}
         canCharge={canCharge}
+        demoOnly={Boolean(demos)}
         seatAllocation={seatAllocation}
       />
 
@@ -608,10 +615,12 @@ export default function AchieverCohorts() {
             opacity. Those never fire on touch, so the button had no pressed
             state on a phone at all, and a pointer that left during a re-render
             could strand it at 0.85. */}
-        <Button variant="primary" onClick={openCreate} className="shrink-0 w-full sm:w-auto">
-          <Plus size={16} /> Create cohort
+        <Button variant="primary" onClick={openCreate} disabled={demosFull} className="shrink-0 w-full sm:w-auto">
+          <Plus size={16} /> {demos ? 'Create demo cohort' : 'Create cohort'}
         </Button>
       </div>
+
+      {demos && <DemoProgress demos={demos} className="mb-5" />}
 
       {/* Search + status. Hidden entirely when there is nothing to search —
           a filter bar over zero rows is noise on an empty screen. */}
@@ -702,8 +711,8 @@ export default function AchieverCohorts() {
               sub="Create your first cohort and start mentoring students"
             />
             <div className="flex justify-center pb-6">
-              <button onClick={openCreate}
-                className="inline-flex items-center gap-2 px-5 py-2.5 text-sm font-bold text-white rounded-xl transition-all"
+              <button onClick={openCreate} disabled={demosFull}
+                className="inline-flex items-center gap-2 px-5 py-2.5 text-sm font-bold text-white rounded-xl transition-all disabled:cursor-not-allowed"
                 style={{ backgroundColor: 'var(--accent)' }}
                 onMouseEnter={e => e.currentTarget.style.opacity = '0.85'}
                 onMouseLeave={e => e.currentTarget.style.opacity = '1'}>

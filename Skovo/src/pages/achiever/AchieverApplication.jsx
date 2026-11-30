@@ -29,7 +29,7 @@ import { ConfirmModal } from '../../components/ui/TableComponents';
 // exists — every achiever resolved to 0 and read "Complete your application".
 const STATE_BLURB = {
   pending:   'Upload your documents, then an admin reviews them.',
-  active:    'Verified. You can create paid cohorts and charge for sessions.',
+  active:    'Verified. Your dashboard shows what you can do next.',
   suspended: 'Your account is suspended. See the reason above.',
   banned:    'This account is closed.',
 };

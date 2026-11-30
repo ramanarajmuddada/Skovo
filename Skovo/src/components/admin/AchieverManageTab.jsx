@@ -1,7 +1,8 @@
 import React, { useState } from 'react';
 import DateTimePicker from '../../components/ui/DateTimePicker';
 import { adminApi as api } from '../../services/api';
-import { SeatAllocationField, MIN_SEATS, MAX_SEATS } from './AchieverControls';
+import { SeatAllocationField, CategoryField, MIN_SEATS, MAX_SEATS } from './AchieverControls';
+import { categoryLabel } from '../../utils/achieverCategory';
 
 /**
  * The achiever's controls, on the achiever's own screen.
@@ -66,6 +67,7 @@ export default function AchieverManageTab({ achiever, record, onDone, onToast })
   const seatsKnown = record !== undefined && 'cohort_seat_allocation' in (record || {});
   const [seatDraft, setSeatDraft] = useState(
     record?.cohort_seat_allocation == null ? '' : String(record.cohort_seat_allocation));
+  const [categoryDraft, setCategoryDraft] = useState(record?.category || '');
   const [reason, setReason] = useState('');
   const [until, setUntil] = useState('');
   const [indefinite, setIndefinite] = useState(false);
@@ -105,6 +107,9 @@ export default function AchieverManageTab({ achiever, record, onDone, onToast })
     void run(() => api.post(`${BASE}/${id}/cohort-seats`, { cohort_seats: value }), 'Seats updated.');
   };
 
+  const saveCategory = () => {
+    void run(() => api.post(`${BASE}/${id}/category`, { category: categoryDraft }), 'Category updated.');
+  };
 
   const doSuspend = () => {
     if (needsReason()) return;
@@ -161,6 +166,25 @@ export default function AchieverManageTab({ achiever, record, onDone, onToast })
 
   return (
     <div className="space-y-3">
+      {/* Pending achievers get theirs in the approve dialog. */}
+      {(state === 'active' || state === 'suspended') && (
+        <Section title="Achiever category"
+                 hint={`Currently: ${categoryLabel(record?.category, state)}. A change applies at once; published classes are not altered.`}>
+          {record?.demo_only && (
+            <p className="text-xs text-amber-700">
+              {record.demos.done} of {record.demos.required} demo sessions reviewed
+              · {record.demos.awaiting_review} waiting for a review · {record.demos.scheduled} scheduled
+            </p>
+          )}
+          <CategoryField name="manage-category" value={categoryDraft} onChange={setCategoryDraft} disabled={busy} />
+          <button type="button" onClick={saveCategory}
+                  disabled={busy || !categoryDraft || categoryDraft === record?.category}
+                  className={`${btn} bg-blue-50 text-blue-600 hover:bg-blue-100`}>
+            Update category
+          </button>
+        </Section>
+      )}
+
       {can.seats && (
         <Section title="Seats per cohort"
                  hint={!seatsKnown

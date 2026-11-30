@@ -25,6 +25,7 @@ from portal.models import db
 from portal.helpers.error_capture import capture_error
 from portal.helpers.helpers import serialize_datetime
 from portal.helpers.sp import call_proc_one
+from portal.helpers import achiever_access as A
 from . import ns, logger
 from .achiever_availability import (
     _price_offer, _offer_end_error, slot_final_price, _require_mentor, _require_can_publish, _parse_time,
@@ -89,6 +90,10 @@ def _days_set(o):
 
 def _offering_dict(o):
     price, final = slot_final_price(o)
+    # Still on free demos: students are never quoted a price.
+    if o.get('mentor_id') in A.demo_ids():
+        price = final = 0.0
+        o = {**dict(o), 'offer_type': None, 'offer_value': None, 'offer_ends_at': None}
     days = sorted(_days_set(o))
     return {
         'id': o['id'], 'title': o['title'], 'about': o.get('about'),

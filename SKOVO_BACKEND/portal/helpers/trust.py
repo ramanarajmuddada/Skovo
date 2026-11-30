@@ -198,8 +198,10 @@ def clamp_rate(achiever_id, requested, trust=None):   # noqa: ARG001 - trust kep
     if not caps:
         return 0.0, 'We could not verify your account status, so your rate was left at 0.'
     if not caps.get('can_charge'):
-        return 0.0, ('Paid sessions open once an admin has verified your account. '
-                     'Your rate has been kept at 0 for now.')
+        from portal.helpers.achiever_access import paid_locked_message
+        return 0.0, (paid_locked_message(
+            caps, 'Paid sessions open once an admin has verified your account.')
+            + ' Your rate has been kept at 0 for now.')
     return rate, None
 
 
@@ -290,6 +292,9 @@ def require_state(achiever_id, capability, message):
         return jsonify(response={'message': 'We could not verify your account status.'},
                        status=403, bool=False)
     if not caps.get(capability):
+        if capability == 'can_charge':
+            from portal.helpers.achiever_access import paid_locked_message
+            message = paid_locked_message(caps, message)
         return jsonify(response={'message': message, 'state': caps.get('state')},
                        status=403, bool=False)
     return None

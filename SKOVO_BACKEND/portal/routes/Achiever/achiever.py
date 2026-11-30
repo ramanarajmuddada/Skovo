@@ -26,6 +26,7 @@ from portal.helpers import field_limits as FL
 from portal.helpers.links import check_openable
 from portal.helpers import task_review
 from portal.helpers import trust as T
+from portal.helpers import achiever_access as A
 from portal.helpers import class_rules as CR
 from portal.api import api as _api
 
@@ -158,7 +159,9 @@ def _browse_row(a):
         'mentee_count':      int(a.get('mentee_count') or 0),
         'rating':            float(a.get('rating') or 0),
         'review_count':      int(a.get('review_count') or 0),
-        'session_rate':      float(a.get('session_rate') or 0),
+        # Still on free demos: no price to show, whatever is stored.
+        'session_rate':      0.0 if (a.get('mentor_id') or a.get('id')) in A.demo_ids()
+                             else float(a.get('session_rate') or 0),
         'standing':          a.get('standing') or 'new',
     }
 
@@ -405,7 +408,8 @@ class AchieverPublicProfile(Resource):
                     'domains': _as_list(a.get('domains')),
                     'skills': _as_list(a.get('skills')),
                     'suitable_for': _as_list(a.get('suitable_for')),
-                    'session_rate': float(a.get('session_rate') or 0),
+                    'session_rate': 0.0 if a.get('id') in A.demo_ids()
+                                    else float(a.get('session_rate') or 0),
                     'can_charge': bool(a.get('can_charge')),
                     'trust_badge': T.public_badge(a),
                     # See the note on the browse row above: can_teach_minors is
@@ -980,6 +984,12 @@ class AchieverPortalBookingDetail(Resource):
             old_status = existing.get('status')
 
             new_status = data['status'] if data.get('status') in ('confirmed', 'completed', 'cancelled') else None
+            # Reviving a cancelled demo would take a place that may be in use.
+            if (old_status == 'cancelled' and new_status in ('confirmed', 'completed')
+                    and existing.get('is_demo') and A.capabilities(achiever_id).get('demo_only')):
+                return jsonify(response={
+                    'message': 'A cancelled demo cannot be reopened. The student can book a new time.',
+                }, status=409, bool=False)
             _full = call_proc_one('sp_session_with_times', session_id) or {}
             _r = CR.rules()
             _st = CR.state(_full, _full.get('start_utc'), _full.get('duration_minutes'), 'live', _r)
@@ -1578,6 +1588,16 @@ class AchieverPortalCohorts(Resource):
             if claims.get('role') != 'mentor':
                 return jsonify(response={'message': 'Achiever access only.'}, status=403, bool=False)
             achiever_id = get_jwt_identity()
+            # A Normal achiever on demos gets at most three: see demo_gate.
+            with A.demo_gate(achiever_id) as gate:
+                return self._create(achiever_id, gate)
+        except Exception as e:
+            db.session.rollback()
+            error_id = capture_error(e)
+            return jsonify(response={'message': 'Internal Server Error', 'error_id': error_id}, status=500, bool=False)
+
+    def _create(self, achiever_id, gate):
+        try:
             # ── Lifecycle gate ───────────────────────────────────────────────
             # Only a verified (active) achiever may create a cohort.
             err = T.require_state(
@@ -1612,6 +1632,9 @@ class AchieverPortalCohorts(Resource):
                     'Paid cohorts open once an admin has verified your account.')
                 if err:
                     return err
+
+            if gate.error:
+                return jsonify(response={'message': gate.error}, status=409, bool=False)
 
             # Everything else the form collects, checked before MySQL sees it.
             # Covers session_date (which had its own check here), the
@@ -1673,6 +1696,8 @@ class AchieverPortalCohorts(Resource):
             # ── SP: sp_cohorts_create ──────────────────────────────────────────
             sp_args = _cohort_sp_args(cohort_id_new, title, create_defaults) + [achiever_id, achiever_id, None]
             cohort = call_proc_one('sp_cohorts_create', *sp_args)
+            if gate.is_demo:   # same transaction: it never exists unmarked
+                db.session.execute(text("UPDATE cohorts SET is_demo = 1 WHERE id = :i"), {'i': cohort['id']})
             db.session.commit()
             logger.info(f"Achiever {achiever_id} created cohort {cohort['id']}")
 
@@ -2237,6 +2262,9 @@ class AchieverPortalCohortDetail(Resource):
                         'Paid cohorts open once an admin has verified your account.')
                     if err:
                         return err
+                    # Priced after paid cohorts opened: it is no longer a demo.
+                    # (Only possible while nobody has booked it.)
+                    db.session.execute(text("UPDATE cohorts SET is_demo = 0 WHERE id = :i"), {'i': cohort_id})
                 update_data['price'] = p
             if data.get('about') is not None:
                 update_data['about'] = data['about'].strip() or None
@@ -2249,6 +2277,16 @@ class AchieverPortalCohortDetail(Resource):
             if data.get('status') is not None:
                 if data['status'] not in ('upcoming', 'live', 'completed', 'cancelled'):
                     return jsonify(response={'message': 'Invalid status.'}, status=400, bool=False)
+                # Reviving a closed demo would take a place that may be in use.
+                if (data['status'] in ('upcoming', 'live')
+                        and existing.get('status') in ('cancelled', 'completed')
+                        and A.capabilities(achiever_id).get('demo_only')
+                        and db.session.execute(text("SELECT is_demo FROM cohorts WHERE id = :i"),
+                                               {'i': cohort_id}).scalar()):
+                    db.session.rollback()
+                    return jsonify(response={
+                        'message': 'A finished or cancelled demo cannot be reopened. Create a new one.',
+                    }, status=409, bool=False)
                 update_data['status'] = data['status']
             if data.get('registration_deadline') is not None:
                 update_data['registration_deadline'] = data['registration_deadline']
@@ -3832,6 +3870,17 @@ class BookAchieverSession(Resource):
     @jwt_required()
     def post(self, achiever_id):
         try:
+            # A booking with a Normal achiever on demos is one of the three.
+            with A.demo_gate(achiever_id) as gate:
+                return self._book(achiever_id, gate)
+        except Exception as e:
+            db.session.rollback()
+            logger.error(f"Error in POST /achievers/{achiever_id}/book: {e}")
+            error_id = capture_error(e)
+            return jsonify(response={'message': 'Internal Server Error', 'error_id': error_id}, status=500, bool=False)
+
+    def _book(self, achiever_id, gate):
+        try:
             student_id = get_jwt_identity()
             # ── SP: sp_achievers_get ─────────────────────────────────────────
             achiever = call_proc_one('sp_achievers_get', achiever_id)
@@ -3875,6 +3924,12 @@ class BookAchieverSession(Resource):
                     'message': 'This achiever is not accepting bookings right now.',
                 }, status=409, bool=False)
 
+            if gate.error:
+                return jsonify(response={
+                    'message': ('This achiever has no free demo session open right now. '
+                                'Please check again later.') if gate.error == A.FULL else gate.error,
+                }, status=409, bool=False)
+
             # Lock the slot row so two students can't grab the same slot concurrently
             # (the check-then-update below must be atomic). No internal transaction on
             # this proc — the lock is held on the ambient session transaction, across
@@ -3907,6 +3962,15 @@ class BookAchieverSession(Resource):
                                    status=400, bool=False)
             if not slot:
                 return jsonify(response={'message': 'Slot not available.'}, status=400, bool=False)
+
+            # Demos are free: decided here, never by what the request or an
+            # old price says.
+            if gate.is_demo:
+                rate = 0.0
+            elif rate > 0 and not caps.get('can_charge'):
+                db.session.rollback()
+                return jsonify(response={'message': 'This achiever cannot take paid bookings yet.'},
+                               status=409, bool=False)
 
             # ── Coupon (paid sessions only) ──────────────────────────────────
             coupon_code = (data.get('coupon_code') or '').strip()
@@ -4040,6 +4104,10 @@ class BookAchieverSession(Resource):
                 return jsonify(response={'message': message}, status=400, bool=False)
 
             session_id = result.get('session_id')
+            if gate.is_demo:
+                db.session.execute(text("UPDATE achiever_sessions SET is_demo = 1 WHERE id = :i"),
+                                   {'i': session_id})
+                db.session.commit()
 
             # Notify achiever + track event
             try:

@@ -267,7 +267,8 @@ DROP PROCEDURE IF EXISTS `sp_achiever_approve_application`$$
 CREATE PROCEDURE `sp_achiever_approve_application`(
     IN p_achiever_id  CHAR(36),
     IN p_actor_id     CHAR(36),
-    IN p_cohort_seats INT
+    IN p_cohort_seats INT,
+    IN p_category     VARCHAR(20)
 )
 BEGIN
     DECLARE v_state   VARCHAR(20);
@@ -304,18 +305,79 @@ BEGIN
         SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'DOCUMENTS_INCOMPLETE';
     END IF;
 
-    -- Admin verification is the only gate: an approved achiever is active at
-    -- once and may create paid cohorts. The seat allocation is the admin's
-    -- decision at this same moment.
+    -- The admin also decides the category here:
+    --   high_profile  paid cohorts open at once
+    --   normal        3 free demo sessions with student reviews come first
+    IF IFNULL(p_category, '') NOT IN ('high_profile', 'normal') THEN
+        SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'INVALID_CATEGORY';
+    END IF;
+
+    -- Both kinds are 'active' once approved (listed and able to teach); what
+    -- differs is charging, which sp_achiever_capabilities decides. The seat
+    -- allocation is the admin's decision at this same moment.
     --
     -- Assigned, not COALESCEd: "Unlimited" is NULL and must be able to clear an
     -- earlier cap. The route guarantees the admin made a choice.
     UPDATE `achievers`
-       SET cohort_seat_allocation = p_cohort_seats
+       SET cohort_seat_allocation = p_cohort_seats,
+           category = p_category
      WHERE id = p_achiever_id;
 
-    CALL sp_achiever_set_state(p_achiever_id, 'active', 'Application approved',
+    CALL sp_achiever_set_state(p_achiever_id, 'active',
+                               IF(p_category = 'high_profile',
+                                  'Application approved - High-Profile Achiever',
+                                  'Application approved - 3 demo sessions required'),
                                NULL, p_actor_id, 'admin');
+END$$
+
+
+-- ---------------------------------------------------------------------------
+-- Change an achiever's category. Permissions follow immediately, because
+-- sp_achiever_capabilities reads the column on every request.
+--
+-- Recorded in achiever_state_events with from_state = to_state, which marks a
+-- change within a state rather than a transition.
+-- ---------------------------------------------------------------------------
+DROP PROCEDURE IF EXISTS `sp_achiever_set_category`$$
+CREATE PROCEDURE `sp_achiever_set_category`(
+    IN p_achiever_id CHAR(36),
+    IN p_category    VARCHAR(20),
+    IN p_actor_id    CHAR(36)
+)
+BEGIN
+    DECLARE v_state VARCHAR(20);
+    DECLARE v_old   VARCHAR(20);
+
+    IF IFNULL(p_category, '') NOT IN ('high_profile', 'normal') THEN
+        SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'INVALID_CATEGORY';
+    END IF;
+
+    SELECT state, category INTO v_state, v_old
+      FROM `achievers` WHERE id = p_achiever_id;
+
+    IF v_state IS NULL THEN
+        SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'ACHIEVER_NOT_FOUND';
+    END IF;
+
+    IF v_state = 'banned' THEN
+        SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'ACHIEVER_BANNED';
+    END IF;
+
+    IF NOT (v_old <=> p_category) THEN
+        UPDATE `achievers`
+           SET category = p_category, updated_by = p_actor_id, updated_at = UTC_TIMESTAMP()
+         WHERE id = p_achiever_id;
+
+        INSERT INTO `achiever_state_events`
+            (id, achiever_id, from_state, to_state, reason, actor_id, actor_role, created_at)
+        VALUES
+            (UUID(), p_achiever_id, v_state, v_state,
+             IF(p_category = 'high_profile', 'Marked as High-Profile Achiever',
+                'Marked as Normal Achiever'),
+             p_actor_id, 'admin', UTC_TIMESTAMP());
+    END IF;
+
+    SELECT v_old AS old_category, p_category AS category, v_state AS state;
 END$$
 
 
@@ -523,16 +585,88 @@ CREATE PROCEDURE `sp_achiever_capabilities`(
     IN p_achiever_id CHAR(36)
 )
 BEGIN
+    -- A Normal achiever opens paid work with 3 demo sessions that students
+    -- reviewed. Counted from the rows on every call, so a cancelled class, a
+    -- new review or a category change takes effect at once and nothing has to
+    -- remember to update a counter.
+    --
+    -- Each demo is 'done' (taught and reviewed), 'waiting' (taught, no review
+    -- yet) or 'open' (scheduled or running). All three occupy one of the three
+    -- places. A cancelled or missed class, or one nobody joined, occupies none.
+    --
+    -- v_category is NULL for achievers approved before categories existed;
+    -- they keep paid access.
+    DECLARE v_required INT DEFAULT 3;
+    DECLARE v_done     INT DEFAULT 0;
+    DECLARE v_waiting  INT DEFAULT 0;
+    DECLARE v_open     INT DEFAULT 0;
+
+    SELECT IFNULL(SUM(d.stage = 'done'), 0),
+           IFNULL(SUM(d.stage = 'waiting'), 0),
+           IFNULL(SUM(d.stage = 'open'), 0)
+      INTO v_done, v_waiting, v_open
+      FROM (
+        -- free demo cohorts
+        SELECT CASE
+                 WHEN c.status = 'completed' AND c.missed_at IS NULL
+                      AND EXISTS (SELECT 1 FROM `cohort_enrollments` e
+                                   WHERE e.cohort_id = c.id
+                                     AND e.payment_status IN ('paid', 'free')
+                                     AND (c.started_at IS NOT NULL OR e.attended = 1)
+                                     AND EXISTS (SELECT 1 FROM `achiever_reviews` r
+                                                  WHERE r.achiever_id = c.achiever_id
+                                                    AND r.user_id = e.user_id
+                                                    AND r.context_type = 'cohort'
+                                                    AND r.context_id = c.id
+                                                    AND r.is_active = 1))
+                   THEN 'done'
+                 WHEN c.deleted_at IS NOT NULL THEN NULL
+                 WHEN c.status IN ('upcoming', 'live') THEN 'open'
+                 WHEN c.status = 'completed' AND c.missed_at IS NULL
+                      AND EXISTS (SELECT 1 FROM `cohort_enrollments` e
+                                   WHERE e.cohort_id = c.id
+                                     AND e.payment_status IN ('paid', 'free')
+                                     AND (c.started_at IS NOT NULL OR e.attended = 1))
+                   THEN 'waiting'
+               END AS stage
+          FROM `cohorts` c
+         WHERE c.achiever_id = p_achiever_id AND c.is_demo = 1
+        UNION ALL
+        -- free demo 1-on-1 sessions
+        SELECT CASE
+                 WHEN s.status = 'completed' AND IFNULL(s.no_show, 0) = 0 THEN
+                      IF(EXISTS (SELECT 1 FROM `achiever_reviews` r
+                                  WHERE r.achiever_id = s.mentor_id
+                                    AND r.user_id = s.student_id
+                                    AND r.is_active = 1
+                                    AND (r.session_id = s.id
+                                         OR (r.context_type = 'session' AND r.context_id = s.id))),
+                         'done', 'waiting')
+                 WHEN s.status IN ('pending', 'confirmed') THEN 'open'
+               END AS stage
+          FROM `achiever_sessions` s
+         WHERE s.mentor_id = p_achiever_id AND s.is_demo = 1
+      ) d;
+
     SELECT
         state,
         standing,
         payout_ready,
         suspended_until,
-        (state = 'active')                           AS can_be_listed,
-        (state = 'active')                           AS can_charge,
-        (state = 'active')                           AS can_take_bookings,
-        (state IN ('active','suspended','banned'))   AS can_withdraw,
-        (state = 'active')                           AS can_publish_content
+        category,
+        v_required AS demos_required,
+        LEAST(v_done, v_required) AS demos_done,
+        v_waiting AS demos_awaiting_review,
+        v_open AS demos_scheduled,
+        GREATEST(v_required - v_done - v_waiting - v_open, 0) AS demo_slots_left,
+        (state = 'active' AND IFNULL(category, '') = 'normal'
+                          AND v_done < v_required)               AS demo_only,
+        (state = 'active')                                       AS can_be_listed,
+        (state = 'active' AND (IFNULL(category, '') <> 'normal'
+                               OR v_done >= v_required))         AS can_charge,
+        (state = 'active')                                       AS can_take_bookings,
+        (state IN ('active','suspended','banned'))               AS can_withdraw,
+        (state = 'active')                                       AS can_publish_content
       FROM `achievers`
      WHERE id = p_achiever_id;
 END$$

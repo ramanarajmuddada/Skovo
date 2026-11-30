@@ -1,6 +1,7 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
 import { CheckCircle2, Circle, Clock, XCircle, AlertTriangle, Ban, LifeBuoy } from 'lucide-react';
+import DemoProgress from './DemoProgress';
 
 /**
  * What the achiever should do next, said once at the top of the dashboard.
@@ -56,7 +57,8 @@ export default function LifecycleBanner({ lifecycle }) {
   const { state, guidelines, checklist, data } = lifecycle;
   if (!guidelines) return null;
 
-  const tone = TONE[state] || TONE.pending;
+  // Approved but still on demos reads as "in progress", not "all done".
+  const tone = data?.demo_only ? TONE.pending : TONE[state] || TONE.pending;
   const { Icon } = tone;
   const done = checklist.filter(i => i.done).length;
 
@@ -69,6 +71,8 @@ export default function LifecycleBanner({ lifecycle }) {
         <div className="min-w-0 flex-1">
           <h2 className={`font-bold leading-snug ${tone.text}`}>{guidelines.title}</h2>
           <p className="text-sm text-slate-600 mt-0.5">{guidelines.summary}</p>
+
+          {data?.demo_only && <DemoProgress demos={data.demos} className="mt-3" />}
 
           {/* Why they are suspended, in the admin's own words. A suspension
               with no stated reason is the one people escalate. */}

@@ -61,7 +61,7 @@ function enrolUntilLabel(sessionDate) {
 
 export default function CohortFormModal({
   open, cohort, domains, onDomainsChange, onClose, onSaved, commissionRate, canCharge,
-  seatAllocation,
+  demoOnly, seatAllocation,
 }) {
   const toast = useToast();
   const editing = Boolean(cohort);
@@ -178,7 +178,9 @@ export default function CohortFormModal({
       if (canCharge !== false && String(form.price).trim() === '') return 'Enter a price. Type 0 for a free class.';
       if (form.price !== '' && !(parseInt(form.price, 10) >= 0)) return 'Price must be 0 or more.';
       if (parseInt(form.price, 10) > 0 && canCharge === false) {
-        return 'Paid cohorts open once your account is verified.';
+        return demoOnly
+          ? 'Paid cohorts open after 3 demo sessions with student reviews.'
+          : 'Paid cohorts open once your account is verified.';
       }
       if (form.offer_type) {
         const p = parseInt(form.price, 10);
@@ -606,9 +608,13 @@ export default function CohortFormModal({
 
               {canCharge === false && (
                 <div className="rounded-xl border border-amber-200 bg-amber-50 p-3.5">
-                  <p className="text-sm font-semibold text-amber-900">This class runs free</p>
+                  <p className="text-sm font-semibold text-amber-900">
+                    {demoOnly && !cohort ? 'This is one of your free demo sessions' : 'This class runs free'}
+                  </p>
                   <p className="text-xs text-amber-700 mt-1">
-                    Paid cohorts open once your account is verified.
+                    {demoOnly
+                      ? 'Paid cohorts open after 3 demo sessions with student reviews.'
+                      : 'Paid cohorts open once your account is verified.'}
                   </p>
                 </div>
               )}

@@ -212,7 +212,7 @@ function OfferingModal({ initial, canCharge, onClose, onSaved, ranges = [], onGo
               <label className="block text-xs font-semibold text-slate-600 mb-1">Price (₹) {canCharge && <span className="text-red-500">*</span>}</label>
               {canCharge
                 ? <input type="number" min="0" value={f.price} onChange={(e) => set('price', e.target.value)} placeholder="e.g. 299 (0 = free)" className={inputCls} />
-                : <p className="text-xs text-slate-500 rounded-xl bg-slate-50 border border-slate-200 px-3 py-3">Paid sessions open once your account is verified.</p>}
+                : <p className="text-xs text-slate-500 rounded-xl bg-slate-50 border border-slate-200 px-3 py-3">Free for now. Paid sessions open once your account can charge.</p>}
             </div>
           </div>
           {canCharge && Number(f.price) > 0 && (

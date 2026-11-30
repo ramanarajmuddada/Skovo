@@ -16,6 +16,8 @@ import { useMasters } from '../../hooks/useMasters';
 import {
   Th, Td, ResponsiveTable, RowCard, StatusBadge, TableShell, Pagination, Avatar,
 } from '../../components/ui/TableComponents.jsx';
+import { CategoryField } from '../../components/admin/AchieverControls';
+import { categoryLabel } from '../../utils/achieverCategory';
 
 // Mirrors MIN_COHORT_SEATS / MAX_COHORT_SEATS in admin_achiever_lifecycle.py.
 // The server is the authority; these only stop a pointless round trip.
@@ -288,6 +290,8 @@ export default function AdminAchieverLifecycle() {
   // number', so there was literally no way to approve someone with uncapped
   // cohorts. An empty box now means 'not answered yet' everywhere, always.
   const [approveMode, setApproveMode] = useState('');
+  // 'high_profile' | 'normal' | '' (undecided). No default: the admin decides.
+  const [approveCategory, setApproveCategory] = useState('');
 
   // What the admin actually needs to see: not the ISO string they picked, but
   // how long it is. Shown live under the field so a date and a duration can
@@ -354,6 +358,7 @@ export default function AdminAchieverLifecycle() {
       setApproveMode('');
       setApproveSeats('');
     }
+    setApproveCategory(row?.category || '');
     setApproveTarget(row);
   };
 
@@ -518,13 +523,13 @@ export default function AdminAchieverLifecycle() {
     return patched;
   };
 
-  const approveApplication = async (row, seats) => {
+  const approveApplication = async (row, seats, category) => {
     if (!row) return;
     setBusy(true);
     try {
       const { data } = await api.post(
         `/skovo-platform-panel-admin/achiever-lifecycle/${row.achiever_id}/approve-application`,
-        { cohort_seats: seats });   // null = unlimited, a number = the cap
+        { cohort_seats: seats, category });   // seats: null = unlimited
       if (data?.bool) {
         toast?.success?.(data.response.message);
         markActive(row);
@@ -801,8 +806,15 @@ export default function AdminAchieverLifecycle() {
                title={`Approve ${approveTarget.full_name}`}>
           <div className="space-y-4">
             <p className="text-sm text-slate-600 leading-relaxed">
-              This verifies their account. They can create paid cohorts straight away.
+              This verifies their account. The category decides when they can create paid cohorts.
             </p>
+
+            <div>
+              <p className="block text-sm font-semibold text-slate-700 mb-2">
+                Achiever category <span className="text-red-500">*</span>
+              </p>
+              <CategoryField name="approve-category" value={approveCategory} onChange={setApproveCategory} />
+            </div>
 
             {/* Only shown on a second pass through the queue - after an unban,
                 where they arrive with everything they already had. Saying so
@@ -857,14 +869,14 @@ export default function AdminAchieverLifecycle() {
               <Button variant="ghost" className="w-full sm:w-auto min-h-11 sm:min-h-0"
                       onClick={() => setApproveTarget(null)}>Cancel</Button>
               <Button variant="primary" className="w-full sm:w-auto min-h-11 sm:min-h-0"
-                      disabled={busy || !!seatError || approveMode === ''
+                      disabled={busy || !!seatError || approveMode === '' || approveCategory === ''
                         || (approveMode === 'limited' && approveSeats === '')}
                       onClick={() => {
                         const target = approveTarget;
                         const seats = approveMode === 'unlimited' ? null : Number(approveSeats);
                         setApproveTarget(null);
                         setApproveSeats(''); setApproveMode('');
-                        void approveApplication(target, seats);
+                        void approveApplication(target, seats, approveCategory);
                       }}>
                 {busy ? 'Working…' : 'Approve application'}
               </Button>
@@ -999,6 +1011,14 @@ export default function AdminAchieverLifecycle() {
               </div>
               <StatusBadge status={selected.state} tone={STATE_TONE[selected.state]} />
             </div>
+
+            {/* Chosen in the approve dialog; changed later on Achievers > Manage. */}
+            {dossier?.achiever && dossier.achiever.state !== 'pending' && (
+              <p className="text-sm text-slate-600">
+                <span className="font-semibold text-slate-800">{categoryLabel(dossier.achiever.category, dossier.achiever.state)}</span>
+                {dossier.achiever.demo_only && ` · ${dossier.achiever.demos.done} of ${dossier.achiever.demos.required} demo sessions reviewed`}
+              </p>
+            )}
 
             {/* Seats per cohort used to be editable here. It moved to
                 Achievers > Manage: this screen decides applications, and once

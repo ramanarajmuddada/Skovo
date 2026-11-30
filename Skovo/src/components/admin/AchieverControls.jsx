@@ -1,4 +1,5 @@
 import React from 'react';
+import { CATEGORY_OPTIONS } from '../../utils/achieverCategory';
 
 /**
  * The seat control, which has to read the same on every screen: the approve
@@ -59,6 +60,25 @@ export function SeatAllocationField({ value, onChange, idPrefix = 'seat', disabl
                className="w-4 h-4 shrink-0" />
         <span>Unlimited</span>
       </label>
+    </div>
+  );
+}
+
+export function CategoryField({ value, onChange, name, disabled }) {
+  return (
+    <div className="space-y-2">
+      {CATEGORY_OPTIONS.map((o) => (
+        <label key={o.value}
+               className={`flex items-start gap-2.5 rounded-xl border p-3 cursor-pointer ${
+                 value === o.value ? 'border-blue-300 bg-blue-50' : 'border-slate-200'}`}>
+          <input type="radio" name={name} value={o.value} checked={value === o.value}
+                 disabled={disabled} onChange={() => onChange(o.value)} className="w-4 h-4 mt-0.5 shrink-0" />
+          <span className="min-w-0">
+            <span className="block text-sm font-semibold text-slate-800">{o.label}</span>
+            <span className="block text-xs text-slate-500 mt-0.5">{o.hint}</span>
+          </span>
+        </label>
+      ))}
     </div>
   );
 }

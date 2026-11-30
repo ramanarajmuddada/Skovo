@@ -22,6 +22,7 @@ const STATE_TONE = {
 import AvatarImg from '../../components/ui/AvatarImg';
 import AchieverCohortsPanel from '../../components/admin/AchieverCohortsPanel';
 import AchieverManageTab from '../../components/admin/AchieverManageTab';
+import { categoryLabel } from '../../utils/achieverCategory';
 
 /**
  * What SKOVO keeps from this achiever's sales.
@@ -613,6 +614,10 @@ function AchieverDetailModal({ achiever: a, onClose, onToast, onChanged }) {
                     "Mentor" for every achiever, because all it means is that the
                     account has a portal login. A field whose value never differs
                     between records is a field nobody can act on. */}
+                <Field label="Category" value={categoryLabel(ach.category, ach.state)} />
+                {ach.demo_only && (
+                  <Field label="Demo sessions" value={`${ach.demos.done} of ${ach.demos.required} reviewed`} />
+                )}
                 <Field label="Cohort seats" value={fmtSeats(ach.cohort_seat_allocation)} />
                 {/* Background check is not shown for v2. The admin control that
                     started one and recorded its result was removed deliberately,

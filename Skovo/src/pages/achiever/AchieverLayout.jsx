@@ -498,6 +498,10 @@ export default function AchieverLayout() {
   }, []);
   const [open, setOpen] = useState(false);
   const location = useLocation();
+  // Re-read on every screen change: an admin may have changed the category, or
+  // a review may have opened paid cohorts, since the portal was loaded.
+  const reloadLifecycle = lifecycle.reload;
+  useEffect(() => { void reloadLifecycle(); }, [location.pathname, reloadLifecycle]);
 
   const pageTitle = PAGE_TITLES[location.pathname] || 'Achiever Portal';
 

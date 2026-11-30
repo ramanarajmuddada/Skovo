@@ -271,6 +271,7 @@ class AchieverReviewList(Resource):
                 )
                 message = 'Review submitted.'
             db.session.commit()
+            from portal.helpers.achiever_access import announce_unlock
 
             user = call_proc_one('sp_users_get', user_id)
             if not existing:
@@ -286,6 +287,7 @@ class AchieverReviewList(Resource):
                 except Exception as note_err:                  # noqa: BLE001
                     db.session.rollback()
                     logger.warning(f"review notice failed for {achiever_id}: {note_err}")
+            announce_unlock(achiever_id)
             return jsonify(response={'message': message, 'review': _dict(r, user)}, status=200, bool=True)
         except Exception as e:
             db.session.rollback()
