@@ -27,6 +27,7 @@ from portal.helpers.links import check_openable
 from portal.helpers import task_review
 from portal.helpers import trust as T
 from portal.helpers import achiever_access as A
+from portal.helpers import achiever_lock as LOCK
 from portal.helpers import class_rules as CR
 from portal.api import api as _api
 
@@ -763,6 +764,13 @@ class AchieverPortalProfile(Resource):
                 return jsonify(response={'message': 'Not found.'}, status=404, bool=False)
             data = request.get_json() or {}
 
+            blocked = LOCK.blocked_message(a)
+            if blocked and set(data) - {'new_password'}:
+                return jsonify(response={'message': blocked}, status=403, bool=False)
+            locked = LOCK.locked_profile_error(a, data, _achiever_identity(achiever_id))
+            if locked:
+                return jsonify(response={'message': locked}, status=409, bool=False)
+
             def val(key):
                 return (data[key] or '').strip() or None if key in data else a.get(key)
 
@@ -1212,6 +1220,11 @@ class AchieverPortalDomains(Resource):
             if claims.get('role') != 'mentor':
                 return jsonify(response={'message': 'Achiever access only.'}, status=403, bool=False)
             achiever_id = get_jwt_identity()
+            # The domain list is shared by the whole platform.
+            err = T.require_state(achiever_id, 'can_take_bookings',
+                                  'Domains can be added once your account is verified and active.')
+            if err:
+                return err
             from flask import request as req
             data = req.get_json() or {}
             name = (data.get('name') or '').strip()
@@ -1293,6 +1306,10 @@ class AchieverPortalDomainDetail(Resource):
             if claims.get('role') != 'mentor':
                 return jsonify(response={'message': 'Achiever access only.'}, status=403, bool=False)
             achiever_id = get_jwt_identity()
+            err = T.require_state(achiever_id, 'can_take_bookings',
+                                  'Domains can be removed once your account is verified and active.')
+            if err:
+                return err
 
             # ── SP: sp_domains_get ───────────────────────────────────────────
             domain = call_proc_one('sp_domains_get', domain_id)

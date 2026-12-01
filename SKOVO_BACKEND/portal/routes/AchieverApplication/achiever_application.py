@@ -32,6 +32,8 @@ from portal.helpers.sp import call_proc, call_proc_one
 from portal.routes.AchieverApplication.achiever_lifecycle import guidelines_for
 from portal.helpers import trust as T
 from portal.helpers.admin_notify import tell_admins, achiever_name
+from portal.helpers import achiever_lock as LOCK
+from portal.helpers.storage import is_own_upload
 from . import ns, logger
 
 
@@ -85,6 +87,8 @@ def _unqueue_if_incomplete(achiever_id):
     """
     if _required_types_missing(achiever_id):
         row = call_proc_one('sp_achievers_get', achiever_id) or {}
+        if LOCK.decided(row):      # a verified achiever never goes back to draft
+            return False
         if (row.get('application_status') or '') == 'submitted':
             db.session.execute(
                 db.text("UPDATE achievers "
@@ -172,6 +176,13 @@ def _status_payload(achiever_id):
     for r in doc_requests:
         if not r.get('fulfilled'):
             missing.append('document:%s' % r.get('doc_type'))
+    # Date of birth and gender are checked against the ID.
+    ident = db.session.execute(text(
+        "SELECT date_of_birth, gender FROM achievers WHERE id = :i"), {'i': achiever_id}).fetchone()
+    if not (ident and ident[0]):
+        missing.append('date_of_birth')
+    if not (ident and (ident[1] or '').strip()):
+        missing.append('gender')
     # LinkedIn is the one profile field a reviewer can check independently, so an
     # application without it cannot be reviewed properly. This is where presence
     # is enforced -- the profile PUT only validates the field when it is sent,
@@ -264,7 +275,8 @@ def _status_payload(achiever_id):
         # Kept for any client still reading the old shape.
         'accepted_doc_types': [t.get('value') for t in types],
         'missing': missing,
-        'can_submit': not missing and t.get('application_status') in ('draft', 'rejected'),
+        'can_submit': (not missing and t.get('application_status') in ('draft', 'rejected')
+                       and (t.get('state') or 'pending') == 'pending'),
     }
 
 
@@ -314,6 +326,14 @@ class ApplicationDocuments(Resource):
             if not file_url:
                 return jsonify(response={'message': 'file_url is required. Upload the file first via /upload/.'},
                                status=400, bool=False)
+            if not is_own_upload(file_url, request.host):
+                return jsonify(response={'message': 'Upload the file here. Links to other websites are not accepted.'},
+                               status=400, bool=False)
+            owner = call_proc_one('sp_achievers_get', achiever_id) or {}
+            locked = LOCK.upload_error(owner, achiever_id, doc_type,
+                                       {t['value'] for t in T.doc_types() if t.get('is_required')})
+            if locked:
+                return jsonify(response={'message': locked}, status=403, bool=False)
 
             # ── SP: sp_achiever_document_add — also flips a previously rejected
             # application back to 'draft', so re-uploading is a way forward
@@ -355,6 +375,9 @@ class ApplicationDocument(Resource):
             # Ownership lives in the SP's WHERE clause — a reviewed document
             # cannot be deleted, and no achiever can touch another's evidence.
             achiever_id = get_jwt_identity()
+            locked = LOCK.delete_error(call_proc_one('sp_achievers_get', achiever_id) or {})
+            if locked:
+                return jsonify(response={'message': locked}, status=403, bool=False)
             res = call_proc_one('sp_achiever_document_delete', doc_id, achiever_id) or {}
             db.session.commit()
             if not res.get('deleted'):
@@ -385,6 +408,9 @@ class ApplicationAgreements(Resource):
             if err:
                 return err
             achiever_id = get_jwt_identity()
+            owner = call_proc_one('sp_achievers_get', achiever_id) or {}
+            if LOCK.state_of(owner) == 'banned':
+                return jsonify(response={'message': LOCK.CLOSED}, status=403, bool=False)
             data = request.get_json() or {}
             accepted = data.get('accept') or []
             if isinstance(accepted, str):
@@ -431,6 +457,21 @@ class ApplicationAgreements(Resource):
                            status=500, bool=False)
 
 
+def _missing_message(missing):
+    parts = []
+    if any(m.startswith('document:') for m in missing):
+        parts.append('upload the missing documents')
+    if 'linkedin_url' in missing:
+        parts.append('add your LinkedIn URL')
+    details = [label for key, label in (('date_of_birth', 'date of birth'), ('gender', 'gender'))
+               if key in missing]
+    if details:
+        parts.append('add your ' + ' and '.join(details))
+    if any(m.startswith('agreement:') for m in missing):
+        parts.append('accept all the agreements')
+    return 'Before submitting, ' + ', '.join(parts) + '.'
+
+
 @ns.route('/submit')
 class ApplicationSubmit(Resource):
     @ns.doc(description="Achiever: submit the application for admin review.")
@@ -442,10 +483,23 @@ class ApplicationSubmit(Resource):
                 return err
             achiever_id = get_jwt_identity()
 
-            # ── SP: sp_achiever_application_submit — the completeness rules
-            # (one identity doc, one credential doc, all three agreements) are
-            # enforced in the procedure so a direct API call cannot land an
-            # empty dossier in the admin queue. ──────────────────────────────
+            owner = call_proc_one('sp_achievers_get', achiever_id) or {}
+            blocked = LOCK.blocked_message(owner)
+            if blocked:
+                return jsonify(response={'message': blocked}, status=403, bool=False)
+            # The same list the screen shows as "Still needed", so a direct
+            # request cannot send in less than the screen would allow.
+            if (not LOCK.decided(owner)
+                    and (owner.get('application_status') or 'draft') in ('draft', 'rejected')):
+                missing = _status_payload(achiever_id)['missing']
+                if missing:
+                    return jsonify(response={
+                        'message': _missing_message(missing), 'reason': 'incomplete',
+                        'missing': missing,
+                    }, status=400, bool=False)
+
+            # ── SP: sp_achiever_application_submit — required documents and
+            # agreements again, and the status checks. ───────────────────────
             res = call_proc_one('sp_achiever_application_submit', achiever_id) or {}
             db.session.commit()
 

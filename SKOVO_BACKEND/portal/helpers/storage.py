@@ -36,6 +36,7 @@ longer depends on which storage backend answered.
 """
 import io
 import os
+from urllib.parse import urlsplit
 import logging
 import re
 import threading
@@ -182,6 +183,31 @@ def public_url(safe_name):
     """
     base = public_base()
     return f"{base}/{_KEY_PREFIX}/{safe_name}" if base else f"/{_KEY_PREFIX}/{safe_name}"
+
+
+def is_own_upload(url, request_host=None):
+    """True only for a link this platform's /upload/ produced.
+
+    Anything else -- another website, a script URL -- would be opened by an admin
+    believing it is the applicant's document.
+    """
+    if not isinstance(url, str) or '\\' in url:
+        return False
+    parts = urlsplit(url.strip())
+    if parts.query or parts.fragment:
+        return False
+    name = object_name(parts.path)
+    if not name or not parts.path.endswith(f"/{_KEY_PREFIX}/{name}"):
+        return False
+    if not parts.scheme and not parts.netloc:
+        return parts.path == f"/{_KEY_PREFIX}/{name}"
+    if parts.scheme not in ('http', 'https'):
+        return False
+    ours = {urlsplit(os.environ.get(k, '').strip()).netloc.lower()
+            for k in ('PUBLIC_MEDIA_BASE_URL', 'S3_PUBLIC_BASE_URL', 'API_URL')}
+    ours.add((request_host or '').lower())
+    ours.discard('')
+    return parts.netloc.lower() in ours
 
 
 def object_name(url_or_name):

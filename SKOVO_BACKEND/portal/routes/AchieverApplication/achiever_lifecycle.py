@@ -49,12 +49,14 @@ ALL_SCREENS = SCREENS['active']
 GUIDELINES = {
     'pending': {
         'title': 'Welcome to SKOVO',
-        'summary': 'Complete your profile and upload your documents. '
+        'summary': 'Upload your documents and check your details. '
                    'We review every application by hand.',
         'steps': [
-            'Fill in your profile — photo, bio, what you do, and the domains you can mentor in.',
-            'Upload a government ID and a selfie so we can confirm you are you.',
-            'Upload proof of your achievement — a rank card, degree, or offer letter.',
+            'Accept the guidelines and agreements on this page.',
+            'Upload a government ID and a recent photo so we can confirm you are you.',
+            'Upload proof of your achievement — a rank card, degree, offer letter or company ID.',
+            'Check your details: LinkedIn, date of birth and gender are required. '
+            'Designation, company and bio are optional.',
             'Submit for review. We usually respond within two working days.',
         ],
         'note': None,
@@ -269,11 +271,10 @@ def _checklist(achiever_id, state):
         return []
 
     row = db.session.execute(text(
-        "SELECT bio, profile_image_url, designation, company, domains "
-        "  FROM achievers WHERE id = :i"
+        "SELECT linkedin_url, date_of_birth, gender FROM achievers WHERE id = :i"
     ), {'i': achiever_id}).fetchone()
 
-    profile_done = bool(row and row[0] and row[1] and row[2])
+    profile_done = bool(row and (row[0] or '').strip() and row[1] and (row[2] or '').strip())
 
     # ── SP: sp_achiever_documents_list ───────────────────────────────────────
     try:
@@ -292,9 +293,9 @@ def _checklist(achiever_id, state):
 
     items = [{
         'key': 'profile',
-        'label': 'Complete your profile',
+        'label': 'Check your details',
         'done': profile_done,
-        'hint': 'Photo, bio, designation and the domains you mentor in.',
+        'hint': 'LinkedIn, date of birth and gender.',
     }]
 
     for value, label in required:

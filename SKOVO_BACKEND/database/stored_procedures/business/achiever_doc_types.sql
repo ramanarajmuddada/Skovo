@@ -106,7 +106,10 @@ BEGIN
         SELECT 0 AS ok, 'already_submitted' AS reason;
     ELSEIF v_status = 'approved' THEN
         SELECT 0 AS ok, 'already_approved' AS reason;
-    ELSEIF v_docs_left > 0 THEN
+    ELSEIF v_docs_left > 0
+        -- Even with no type marked required, an empty application is not one.
+        OR NOT EXISTS (SELECT 1 FROM achiever_documents d
+                        WHERE d.achiever_id = p_achiever_id AND d.status <> 'rejected') THEN
         SELECT 0 AS ok, 'required_document_missing' AS reason;
     ELSEIF v_agree_left > 0 THEN
         SELECT 0 AS ok, 'agreements_required' AS reason;

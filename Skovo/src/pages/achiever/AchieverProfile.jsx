@@ -1,7 +1,7 @@
 import { studentSiteUrl } from '../../utils/portalHost';
 import React, { useEffect, useState, useRef } from 'react';
 import { Save, Loader2, Camera, Upload, X, Trash2, ExternalLink, Link2, CheckCircle2, Circle } from 'lucide-react';
-import { Link } from 'react-router-dom';
+import { Link, useOutletContext } from 'react-router-dom';
 import { achieverApi, publishAchieverUser } from '../../services/api';
 import { Button, ErrorState, useToast, Modal, FormSelect } from '../../components/ui/index.jsx';
 import DatePicker from '../../components/ui/DatePicker';
@@ -33,6 +33,11 @@ export default function AchieverProfile() {
   const fileRef = useRef(null);
   const toast = useToast();
   const [genders, setGenders] = useState([]);
+  // After verification the details checked against the ID are fixed; a
+  // suspended or closed account cannot edit anything here.
+  const accountState = useOutletContext()?.lifecycle?.state;
+  const readOnly = accountState === 'suspended' || accountState === 'banned';
+  const locked = (key) => readOnly || (accountState !== 'pending' && Boolean(saved[key]));
 
   const sf = (k, v) => setForm(f => ({ ...f, [k]: v }));
 
@@ -260,14 +265,14 @@ export default function AchieverProfile() {
   const dirty = FIELDS.some((k) => (form[k] || '') !== (saved[k] || ''));
   const role = [form.designation, form.company].filter(Boolean).join(' at ');
 
-  const inp = (label, key, type = 'text', placeholder = '', required = false) => (
+  const inp = (label, key, type = 'text', placeholder = '', required = false, disabled = false) => (
     <div>
       <label className="block text-xs font-semibold text-slate-600 mb-1">
         {label}{required && <span className="text-red-500 ml-0.5">*</span>}
       </label>
       <input type={type} value={form[key] || ''} onChange={e => sf(key, e.target.value)}
-        placeholder={placeholder}
-        className={`${inputCls} ${required && errors[key] ? 'border-red-400' : ''}`} />
+        placeholder={placeholder} disabled={disabled}
+        className={`${inputCls} disabled:opacity-60 disabled:cursor-not-allowed ${required && errors[key] ? 'border-red-400' : ''}`} />
       {errors[key] && (
         <p className="text-xs text-red-600 mt-1">{errors[key]}</p>
       )}
@@ -311,7 +316,7 @@ export default function AchieverProfile() {
                 announces "button" and nothing else. `before:-inset-2` lifts the
                 HIT area to 44px without resizing the visible 28px circle — the
                 same technique ActionBtn uses. */}
-            <button type="button" onClick={() => fileRef.current?.click()} disabled={uploading}
+            <button type="button" onClick={() => fileRef.current?.click()} disabled={uploading || readOnly}
               aria-label={uploading ? 'Uploading photo' : 'Change profile photo'}
               className="absolute -bottom-2 -right-2 w-7 h-7 rounded-full bg-white border-2 border-slate-200 flex items-center justify-center shadow-sm hover:border-slate-400 transition-colors disabled:opacity-50 before:absolute before:-inset-2 before:content-['']">
               {uploading ? <Loader2 size={12} className="animate-spin text-slate-500" /> : <Camera size={12} className="text-slate-500" />}
@@ -341,7 +346,7 @@ export default function AchieverProfile() {
                 "Remove photo" beside a default avatar is a button that does
                 nothing, and the header on a 320px screen has no room for one. */}
             {form.profile_image_url && (
-              <button type="button" onClick={() => setConfirmRemove(true)} disabled={uploading}
+              <button type="button" onClick={() => setConfirmRemove(true)} disabled={uploading || readOnly}
                 className="text-xs font-semibold text-slate-400 hover:text-red-600
                            transition-colors disabled:opacity-50">
                 Remove photo
@@ -459,17 +464,26 @@ export default function AchieverProfile() {
       <div className="bg-white rounded-2xl border border-slate-200 p-4 sm:p-6">
         <h3 className="font-bold text-slate-900">Basic info</h3>
         <p className="text-xs text-slate-500 mt-0.5 mb-4">Shown to students on your public profile.</p>
+        {readOnly && (
+          <p className="text-xs text-amber-700 mb-4">Your account is {accountState === 'banned' ? 'closed' : 'suspended'}, so your profile cannot be changed.</p>
+        )}
+        {!readOnly && accountState === 'active' && (
+          <p className="text-xs text-slate-500 mb-4">
+            Name, date of birth and gender were checked against your ID and are locked. Contact support to correct them.
+          </p>
+        )}
         <div className="grid md:grid-cols-2 gap-4">
-          {inp('Full name', 'full_name', 'text', 'Your full name', true)}
-          {inp('LinkedIn URL', 'linkedin_url', 'url', 'https://linkedin.com/in/...', true)}
-          {inp('Designation', 'designation', 'text', 'e.g. Senior Engineer')}
-          {inp('Company', 'company', 'text', 'e.g. Google')}
-          <FormSelect label="Gender" value={form.gender || ''} onChange={v => sf('gender', v)}
+          {inp('Full name', 'full_name', 'text', 'Your full name', true, locked('full_name'))}
+          {inp('LinkedIn URL', 'linkedin_url', 'url', 'https://linkedin.com/in/...', true, readOnly)}
+          {inp('Designation', 'designation', 'text', 'e.g. Senior Engineer', false, readOnly)}
+          {inp('Company', 'company', 'text', 'e.g. Google', false, readOnly)}
+          <FormSelect label="Gender" value={form.gender || ''} onChange={v => sf('gender', v)} disabled={locked('gender')}
                       placeholder="Select gender"
                       options={genders.map(g => ({ value: g.value, label: g.label }))} />
           <div>
             <label className="block text-xs font-semibold text-slate-600 mb-1">Date of birth</label>
             <DatePicker value={form.date_of_birth || ''} onChange={v => sf('date_of_birth', v)}
+                        disabled={locked('date_of_birth')}
                         min={yearsAgoIso(90)} max={yearsAgoIso(16)} defaultView={yearsAgoIso(25)} />
             <p className="text-[11px] text-slate-400 mt-1">Admin matches this with your ID. Not shown to students.</p>
           </div>
@@ -479,6 +493,7 @@ export default function AchieverProfile() {
               <span className="text-[11px] text-slate-400">{(form.bio || '').length} characters{(form.bio || '').trim().length < 40 ? ' · 40+ reads best' : ''}</span>
             </div>
             <textarea id="ach-bio" value={form.bio || ''} onChange={e => sf('bio', e.target.value)} rows={4}
+              disabled={readOnly}
               placeholder="What you do, what you can help students with, and how you got there."
               className={`${inputCls} resize-none`} />
           </div>
@@ -487,7 +502,7 @@ export default function AchieverProfile() {
           <p className={`text-xs ${dirty ? 'text-amber-600 font-semibold' : 'text-slate-400'}`}>
             {dirty ? 'You have unsaved changes' : 'All changes saved'}
           </p>
-          <Button type="submit" variant="primary" disabled={saving || !dirty} className="w-full sm:w-auto">
+          <Button type="submit" variant="primary" disabled={saving || !dirty || readOnly} className="w-full sm:w-auto">
             {saving ? <><Loader2 size={15} className="animate-spin" /> Saving…</> : <><Save size={15} /> Save profile</>}
           </Button>
         </div>

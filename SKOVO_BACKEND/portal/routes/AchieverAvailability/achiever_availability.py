@@ -298,6 +298,10 @@ class MySessionRate(Resource):
             if guard:
                 return guard
             achiever_id = get_jwt_identity()
+            err = T.require_state(achiever_id, 'can_take_bookings',
+                                  'Your rate can be set once your account is verified and active.')
+            if err:
+                return err
             data = request.get_json() or {}
             caps = call_proc_one('sp_achiever_capabilities', achiever_id) or {}
             try:

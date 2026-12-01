@@ -320,7 +320,9 @@ BEGIN
     -- earlier cap. The route guarantees the admin made a choice.
     UPDATE `achievers`
        SET cohort_seat_allocation = p_cohort_seats,
-           category = p_category
+           category = p_category,
+           -- The decision is made: this is what locks the application.
+           application_status = 'approved'
      WHERE id = p_achiever_id;
 
     CALL sp_achiever_set_state(p_achiever_id, 'active',

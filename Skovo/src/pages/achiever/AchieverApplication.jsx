@@ -372,7 +372,7 @@ function ProfileReview({ onDirtyChange, onSaved, locked }) {
           <h3 className="font-bold text-slate-900">Check your details</h3>
           <p className="text-xs text-slate-400 mt-0.5">
             {locked
-              ? 'Approved, so this is now what your students see. Edit it from your Profile screen.'
+              ? 'Your verification is decided, so name, date of birth and gender are locked.'
               : 'This is what an admin reads beside your documents. You can still change it while you wait.'}
           </p>
         </div>
@@ -660,10 +660,11 @@ export default function AchieverApplication() {
   // and an achiever who spots a blurry ID while waiting should be able to replace
   // it rather than wait to be rejected for it. After approval the documents are
   // what the decision was made on, so they stop being editable.
-  const evidenceLocked = status === 'approved';
+  const evidenceLocked = status === 'approved' || lifecycle !== 'pending';
+  const closed = lifecycle === 'banned';
 
   const waitingOnYou = rejectedOpen.length > 0 || askedDocs.length > 0;
-  const stillBuilding = status !== 'submitted' && status !== 'approved';
+  const stillBuilding = lifecycle === 'pending' && status !== 'submitted' && status !== 'approved';
 
   const banner = (status === 'approved' || lifecycle === 'active') && !waitingOnYou
     ? { tone: 'ok', title: 'All documents approved', body: 'Your documents stay on file. An admin can still ask for more if they need them.' }
@@ -811,7 +812,7 @@ export default function AchieverApplication() {
   );
   const work = (
     <>
-      {askedDocs.length > 0 && (
+      {askedDocs.length > 0 && !closed && (
         <div className="bg-white rounded-2xl border border-blue-200 p-4 sm:p-6 space-y-3">
           <div>
             <p className="text-[11px] font-bold uppercase tracking-wide text-blue-700">Admin asked for</p>
@@ -835,7 +836,7 @@ export default function AchieverApplication() {
         </div>
       )}
   
-      {rejectedOpen.length > 0 && (
+      {rejectedOpen.length > 0 && !closed && (
         <div className="bg-white rounded-2xl border border-red-200 p-4 sm:p-6 space-y-3">
           <div>
             <p className="text-[11px] font-bold uppercase tracking-wide text-red-700">Sent back</p>
@@ -882,7 +883,9 @@ export default function AchieverApplication() {
           {requiredDocs.map((d, i) => {
             const file = latestFor(d.value);
             const sentBack = rejectedOpen.some(r => r.doc_type === d.value);
-            const canUpload = !evidenceLocked && !d.done;
+            // After approval only a gap can be filled; a sent-back file has its
+            // own card above.
+            const canUpload = !d.done && !closed && lifecycle !== 'suspended' && !(evidenceLocked && sentBack);
             return (
               <li key={d.value} className={`rounded-xl border p-4 ${
                 d.done ? 'border-emerald-200 bg-emerald-50/40'
@@ -1001,7 +1004,7 @@ export default function AchieverApplication() {
   const profileCard = (
     <>
       <div className="bg-white rounded-2xl border border-slate-200 p-4 sm:p-6">
-        <ProfileReview onSaved={load} locked={status === 'approved'} />
+        <ProfileReview onSaved={load} locked={evidenceLocked} />
       </div>
     </>
   );
