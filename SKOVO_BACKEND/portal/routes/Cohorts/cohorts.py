@@ -7,6 +7,7 @@ import hmac
 import hashlib
 import datetime
 from portal.helpers.video import sanitize_meeting_link
+from portal.helpers import cohort_audience as AUD
 from sqlalchemy import bindparam, text
 from flask import jsonify, request
 from flask_restx import Resource, reqparse
@@ -192,6 +193,8 @@ def _cohort_dict(c, achiever=None, domain=None, held_seats=0):
         'target_years':        _as_list(c.get('target_years')),
         'target_degrees':      _as_list(c.get('target_degrees')),
         'target_branches':     _as_list(c.get('target_branches')),
+        # Who the achiever made it for ('' = everyone). Never hides the cohort.
+        'audience_label':      AUD.label(c),
     }
 
 
@@ -356,11 +359,15 @@ class CohortList(Resource):
                 return domains[did]
 
             held = _active_checkout_holds([c['id'] for c in items])
+            # Only needed when a cohort on this page names its students.
+            profile = (_get_student_profile(user_id)
+                       if any(AUD.targeted(c) for c in items) else None)
             result = []
             for c in items:
                 achiever = _achiever(c['achiever_id']) if c.get('achiever_id') else None
                 domain = _domain(c['domain_id']) if c.get('domain_id') else None
                 d = _cohort_dict(c, achiever, domain, held_seats=held.get(c['id'], 0))
+                d['for_you'] = AUD.matches(c, profile)
                 d['is_enrolled'] = c['id'] in enrolled_ids
                 result.append(d)
 
@@ -409,6 +416,7 @@ class CohortDetail(Resource):
 
             held = _active_checkout_holds([cohort_id]).get(cohort_id, 0)
             data = _cohort_dict(c, achiever, domain, held_seats=held)
+            data['for_you'] = AUD.matches(c, _get_student_profile(user_id))
             # 'paid'/'free' is the enrolled set. A 'pending' row is a checkout
             # hold: it greys the seat (available_seats) but is not enrolment,
             # which is why `filled_seats` counts paid students only.

@@ -40,6 +40,9 @@ export function normalizeCohort(c) {
           : `${c.available_seats} of ${c.total_seats} seats left`)
       : `${c.filled_seats ?? 0} enrolled`,
     isEnrolled: Boolean(c.is_enrolled),
+    // Who the achiever made it for ('' = everyone) and whether that includes this student.
+    audience: c.audience_label || '',
+    forYou: Boolean(c.for_you),
     price: c.price ?? 0, effectivePrice: c.effective_price ?? c.price ?? 0, offerLabel: c.offer_label || null,
     offerLeft: c.offer_left ?? null, offerEndsAt: c.offer_ends_at || null, offerNextPrice: c.offer_next_price ?? null, about: c.about,
     learnings: c.what_you_learn || c.learnings || [],

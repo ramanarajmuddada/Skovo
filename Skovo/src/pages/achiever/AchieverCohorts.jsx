@@ -744,6 +744,7 @@ export default function AchieverCohorts() {
                 {c.domain_name && (
                   <span className="text-xs text-slate-400 font-medium">{c.domain_name}</span>
                 )}
+                <p className="text-[11px] text-slate-500 mt-0.5 line-clamp-2">For: {c.audience_label || 'Everyone'}</p>
 
                 <div className="mt-3 space-y-1.5">
                   {c.session_date && (

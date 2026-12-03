@@ -526,6 +526,12 @@ export default function CohortDetailsSlideover({ cohort, isOpen, onClose, onEnro
               {cohort.domain}
             </span>
             <h2 className="text-xl font-bold text-slate-900 mt-2">{cohort.title}</h2>
+            {cohort.audience && (
+              <p className="text-xs text-slate-500 mt-1.5">
+                {cohort.forYou && <span className="font-bold text-violet-700">For you · </span>}
+                Made for: {cohort.audience}
+              </p>
+            )}
           </div>
           <button onClick={onClose} aria-label="Close"
             className="min-h-11 min-w-11 p-2 -mr-2 text-slate-400 hover:text-slate-600 hover:bg-slate-50 rounded-full transition-colors shrink-0">

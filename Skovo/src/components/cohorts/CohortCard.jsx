@@ -180,6 +180,16 @@ export default function CohortCard({ cohort: c, onOpen }) {
       {/* line-clamp rather than truncate: a cohort title is a sentence, and one
           line of it was rarely enough to tell two classes apart in the table. */}
       <h3 className="mt-3 line-clamp-2 text-sm font-bold leading-snug text-slate-900">{c.title}</h3>
+      {c.audience && (
+        <p className="mt-1 flex items-center gap-1.5 text-[11px] text-slate-500 min-w-0">
+          {c.forYou && (
+            <span className="shrink-0 rounded-full bg-violet-50 border border-violet-200 px-2 py-0.5 text-[10px] font-bold text-violet-700">
+              For you
+            </span>
+          )}
+          <span className="truncate">For: {c.audience}</span>
+        </p>
+      )}
 
       <div className="mt-3 grid grid-cols-2 gap-x-3 gap-y-2 text-[11px] text-slate-500">
         <Meta icon={Calendar}>{c.dateTime || c.date || 'Date TBC'}</Meta>

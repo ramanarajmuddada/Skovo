@@ -7,12 +7,15 @@ import * as schema from '../../schemas/achiever';
 import { fieldErrors } from '../../schemas/achiever';
 import { toDateTimeLocal } from '../../utils/datetime';
 import { useMasters } from '../../hooks/useMasters';
+import CohortAudiencePicker from '../../components/achiever/CohortAudiencePicker';
 
 const EMPTY = {
   title: '', domain_id: '', level: '', session_date: '', duration_minutes: '',
   price: '', about: '', what_you_learn: [''], meeting_link: '',
   refund_template: 'standard', late_join_minutes: '0',
   offer_type: '', offer_tiers: [{ seats: '', value: '' }], offer_ends_at: '',
+  // Who it is for. Empty = everyone.
+  target_categories: [], target_degree_cats: [], target_degrees: [], target_branches: [],
 };
 
 const MAX_SLABS = 5;
@@ -20,6 +23,14 @@ const MAX_SLABS = 5;
 // The server rounds the platform fee to the paisa (5 x 10% = 0.50, earn 4.50).
 // Rounding it to whole rupees here showed "you earn 4" for the same seat.
 const feeOf = (amount, rate) => Math.round(amount * rate * 100) / 100;
+// Plain-words list of the chosen groups, for the review step ('Everyone' when none).
+const audienceSummary = (f) => {
+  const parts = [...(f.target_categories || []).map((c) => c.replace(/^school_/, 'Class ').replace(/_/g, ' ')),
+    ...(f.target_degree_cats || []).map((d) => (d === 'Engineering' && (f.target_branches || []).length
+      ? `Engineering (${f.target_branches.join(', ')})` : d)),
+    ...(f.target_degrees || [])];
+  return parts.length ? parts.join(', ') : 'Everyone';
+};
 const money = (n) => Number(n).toLocaleString('en-IN', { minimumFractionDigits: n % 1 ? 2 : 0, maximumFractionDigits: 2 });
 
 // What the student pays with the offer, or null when there is no valid offer.
@@ -125,6 +136,10 @@ export default function CohortFormModal({
           return { offer_type: '', offer_tiers: [{ seats: '', value: '' }] };
         })(),
         offer_ends_at: cohort.offer_ends_at ? toDateTimeLocal(cohort.offer_ends_at) : '',
+        target_categories: cohort.target_categories || [],
+        target_degree_cats: cohort.target_degree_cats || [],
+        target_degrees: cohort.target_degrees || [],
+        target_branches: cohort.target_branches || [],
       });
     } else {
       setForm(EMPTY);
@@ -307,14 +322,14 @@ export default function CohortFormModal({
         value: t.value === '' ? null : parseInt(t.value, 10),
       })),
       offer_ends_at: form.offer_ends_at || null,
-      target_categories: [],
+      target_categories: form.target_categories,
+      target_degree_cats: form.target_degree_cats,
+      target_degrees: form.target_degrees,
+      target_branches: form.target_branches,
       target_streams: [],
-      target_degree_cats: [],
       target_exam_targets: [],
       target_prof_courses: [],
       target_years: [],
-      target_degrees: [],
-      target_branches: [],
     };
     try {
       const res = editing
@@ -482,6 +497,10 @@ export default function CohortFormModal({
                 <FormSelect value={form.level} onChange={(v) => sf('level', v || '')} placeholder="Select level"
                             options={(levelLists.cohort_level || []).map((o) => ({ value: o.label, label: o.label }))} />
               </div>
+
+              <CohortAudiencePicker
+                value={form}
+                onChange={(a) => setForm((f) => ({ ...f, ...a }))} />
 
               <div>
                 <label className="block text-xs font-semibold text-slate-600 mb-1">
@@ -744,6 +763,7 @@ export default function CohortFormModal({
                   ['Price', parseInt(form.price, 10) > 0
                     ? `₹${parseInt(form.price, 10).toLocaleString('en-IN')}` : 'Free'],
                   ['Level', form.level || '—'],
+                  ['For', audienceSummary(form)],
                   ...(parseInt(form.price, 10) > 0 && form.offer_type && offerFinal(form.price, form.offer_type, form.offer_tiers[0]?.value) != null
                     ? [['Offer', `From ₹${money(offerFinal(form.price, form.offer_type, form.offer_tiers[0].value))}`
                         + (form.offer_tiers.length > 1 ? ` · ${form.offer_tiers.length} slabs` : '')]] : []),

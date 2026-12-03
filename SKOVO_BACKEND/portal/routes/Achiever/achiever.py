@@ -28,6 +28,7 @@ from portal.helpers import task_review
 from portal.helpers import trust as T
 from portal.helpers import achiever_access as A
 from portal.helpers import achiever_lock as LOCK
+from portal.helpers import cohort_audience as AUD
 from portal.helpers import class_rules as CR
 from portal.api import api as _api
 
@@ -1585,6 +1586,8 @@ class AchieverPortalCohorts(Resource):
                     'about': c.get('about'),
                     'what_you_learn': _as_list(c.get('what_you_learn')),
                     'level': c.get('level'),
+                    **{f: AUD._as_list(c.get(f)) for f in AUD.FIELDS},
+                    'audience_label': AUD.label(c),
                     'registration_deadline': serialize_datetime(c.get('registration_deadline')),
                     'meeting_link': c.get('meeting_link'),
                     # Under the class rules the link opens only after Start.
@@ -1653,6 +1656,11 @@ class AchieverPortalCohorts(Resource):
             if gate.error:
                 return jsonify(response={'message': gate.error}, status=409, bool=False)
 
+            # Who the cohort is for. Empty means everyone; it never hides a class.
+            audience, aerr = AUD.clean(data)
+            if aerr:
+                return jsonify(response={'message': aerr}, status=400, bool=False)
+
             # Everything else the form collects, checked before MySQL sees it.
             # Covers session_date (which had its own check here), the
             # registration_deadline beside it that never had one, the two int
@@ -1701,10 +1709,11 @@ class AchieverPortalCohorts(Resource):
                 'what_you_learn': learn,
                 'level': data.get('level') or None,
                 'meeting_link': provided_link,
-                # Anyone can enrol. Targeting is not collected on create.
+                # Anyone can enrol; the audience below only labels who it is for.
                 'target_categories': [], 'target_streams': [], 'target_degree_cats': [],
                 'target_exam_targets': [], 'target_prof_courses': [], 'target_years': [],
                 'target_degrees': [], 'target_branches': [],
+                **audience,
             }
             if data.get('session_date'):
                 create_defaults['session_date'] = data['session_date']
@@ -1738,6 +1747,20 @@ class AchieverPortalCohorts(Resource):
             return jsonify(response={'message': 'Cohort created.', 'cohort_id': cohort['id'], 'meeting_link': provided_link}, status=201, bool=True)
         except Exception as e:
             db.session.rollback()
+            error_id = capture_error(e)
+            return jsonify(response={'message': 'Internal Server Error', 'error_id': error_id}, status=500, bool=False)
+
+
+@_achievers_ns.route('/portal/cohort-audience')
+class AchieverCohortAudience(Resource):
+    @jwt_required()
+    def get(self):
+        """Student groups an achiever can aim a cohort at."""
+        try:
+            if get_jwt().get('role') != 'mentor':
+                return jsonify(response={'message': 'Achiever access only.'}, status=403, bool=False)
+            return jsonify(response=AUD.options(), status=200, bool=True)
+        except Exception as e:
             error_id = capture_error(e)
             return jsonify(response={'message': 'Internal Server Error', 'error_id': error_id}, status=500, bool=False)
 
@@ -2307,10 +2330,10 @@ class AchieverPortalCohortDetail(Resource):
                 update_data['status'] = data['status']
             if data.get('registration_deadline') is not None:
                 update_data['registration_deadline'] = data['registration_deadline']
-            for f in ('target_categories', 'target_streams', 'target_degree_cats', 'target_exam_targets',
-                      'target_prof_courses', 'target_years', 'target_degrees', 'target_branches'):
-                if f in data:
-                    update_data[f] = data[f] or []
+            audience, aerr = AUD.clean(data)
+            if aerr:
+                return jsonify(response={'message': aerr}, status=400, bool=False)
+            update_data.update(audience)
 
             # Same gate as POST. PUT accepted a 51-char level, a non-numeric
             # duration and an unparseable registration_deadline that POST would
