@@ -1,0 +1,25 @@
+{
+  "appId": "com.skovoai.app",
+  "appName": "SKOVO",
+  "webDir": "www",
+  "server": {
+    "hostname": "skovoai.com",
+    "androidScheme": "https",
+    "allowNavigation": [
+      "*.cashfree.com"
+    ]
+  },
+  "android": {
+    "allowMixedContent": false
+  },
+  "plugins": {
+    "SplashScreen": {
+      "launchShowDuration": 600,
+      "launchAutoHide": true,
+      "backgroundColor": "#020617",
+      "androidScaleType": "CENTER_INSIDE",
+      "showSpinner": false
+    }
+  },
+  "backgroundColor": "#020617"
+}

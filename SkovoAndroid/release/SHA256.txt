@@ -1,0 +1,2 @@
+3daf068e18fcab00844e318f525986cbe4385a4658874308145471d72f719cdc *skovo-1.0.0-debug-test.apk
+05ecbbe4356334e1ce3fe73c707b4fbffab15b0034caa8b6f4988d21bf07c3c2 *skovo-1.0.0-versioncode1.aab

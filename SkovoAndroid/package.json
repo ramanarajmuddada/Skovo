@@ -1,0 +1,27 @@
+{
+  "name": "skovo-android",
+  "version": "1.0.0",
+  "private": true,
+  "description": "SKOVO Android app: the web app (students and achievers) packaged with Capacitor.",
+  "scripts": {
+    "build:web": "node scripts/build-web.mjs",
+    "sync": "npm run build:web && cap sync android",
+    "doctor": "node scripts/check-env.mjs",
+    "build:apk": "node scripts/build-android.mjs assembleDebug",
+    "build:aab": "node scripts/build-android.mjs bundleRelease",
+    "open": "cap open android",
+    "icons": "node scripts/make-icons.mjs",
+    "store:assets": "node scripts/make-store-assets.mjs"
+  },
+  "dependencies": {
+    "@capacitor/android": "~8.3.7",
+    "@capacitor/app": "^8.0.0",
+    "@capacitor/core": "~8.3.7",
+    "@capacitor/splash-screen": "^8.0.0"
+  },
+  "devDependencies": {
+    "@capacitor/assets": "^4.0.0",
+    "@capacitor/cli": "~8.3.7",
+    "sharp": "^0.35.6"
+  }
+}

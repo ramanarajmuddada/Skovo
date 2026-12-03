@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The web app's dark background. Shown behind the status and navigation bars on
+         phones whose WebView cannot draw under them, instead of a white band. -->
+    <color name="skovoWindowBackground">#020617</color>
+</resources>
