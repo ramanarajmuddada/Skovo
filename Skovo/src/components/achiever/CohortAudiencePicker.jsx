@@ -12,8 +12,8 @@ import FormMultiSelect from '../ui/FormMultiSelect';
  * lists a student's profile is filled from, so a cohort for "Engineering"
  * matches a student whose profile says Engineering.
  *
- * Choosing nothing means everyone. It never hides the cohort: students in the
- * chosen groups see it marked "For you", everyone else can still join.
+ * Choosing nothing means everyone. Otherwise only students in the chosen groups
+ * see and can join the cohort (enforced by the server); they see it marked "For you".
  */
 const AUDIENCE_FIELDS = ['target_categories', 'target_degree_cats', 'target_degrees', 'target_branches'];
 const ENGINEERING = 'Engineering';
@@ -58,7 +58,7 @@ export default function CohortAudiencePicker({ value, onChange }) {
     <div>
       <p className="block text-xs font-semibold text-slate-600 mb-1">Who is this cohort for?</p>
       <p className="text-[11px] text-slate-400 mb-2">
-        Pick one or more groups. Every student can still find and join it; students in these groups see it marked "For you".
+        Pick one or more groups. Only students in these groups will see and join it. Leave it on Everyone to show it to all students.
       </p>
 
       {failed && <p className="text-xs text-amber-600 mb-2">Could not load the student groups. It will be open to everyone.</p>}

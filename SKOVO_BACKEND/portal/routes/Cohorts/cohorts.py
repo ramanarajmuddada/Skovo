@@ -291,8 +291,30 @@ class CohortList(Resource):
 
             all_cohorts.sort(key=lambda c: c.get('session_date') or datetime.datetime.min)
 
-            # Anyone can see and enrol. Year / GATE / class targeting is not used.
-            visible = list(all_cohorts)
+            # Which cohorts the student is already in. `is_enrolled` lived only
+            # on the detail endpoint, so the browse list looked identical before
+            # and after joining.
+            #
+            # ── SP: sp_cohort_enrollments_list — no by-user filter on the
+            # generic CRUD proc, so one bounded batch, filtered here. ──
+            try:
+                enrolled_ids = {
+                    e['cohort_id']
+                    for e in (call_proc('sp_cohort_enrollments_list', 50000, 0) or [])
+                    if e.get('user_id') == user_id and e.get('payment_status') in ('paid', 'free')
+                }
+            except Exception:
+                # Advisory only. A cohort shown without its badge is a smaller
+                # failure than a listing that 500s.
+                enrolled_ids = set()
+
+            # Who the cohort is for: a cohort the achiever made for some students
+            # (e.g. Classes 10-12) is shown only to them. A student already in
+            # a cohort keeps seeing it even if their profile changed since.
+            profile = (_get_student_profile(user_id)
+                       if any(AUD.targeted(c) for c in all_cohorts) else None)
+            visible = [c for c in all_cohorts
+                       if c['id'] in enrolled_ids or AUD.visible(c, profile)]
 
             # Real-time status filter (applied in Python so the scheduler's 60-second
             # lag never causes a 'live' cohort to stay hidden or an 'upcoming' one to
@@ -312,26 +334,6 @@ class CohortList(Resource):
             total    = len(visible)
             start    = (page - 1) * per_page
             items    = visible[start:start + per_page]
-
-            # Which of these the student is already in. `is_enrolled` lived only
-            # on the detail endpoint, so the browse list looked identical before
-            # and after joining — the student had to open each cohort one at a
-            # time to find out which ones they were already in.
-            #
-            # ── SP: sp_cohort_enrollments_list — no by-user filter on the
-            # generic CRUD proc, so one bounded batch, filtered here. One call
-            # for the page rather than one per row. ──
-            try:
-                enrolled_ids = {
-                    e['cohort_id']
-                    for e in (call_proc('sp_cohort_enrollments_list', 50000, 0) or [])
-                    if e.get('user_id') == user_id and e.get('payment_status') in ('paid', 'free')
-                }
-            except Exception:
-                # Advisory only. A cohort shown without its badge is a smaller
-                # failure than a listing that 500s, and the detail screen still
-                # answers authoritatively before anyone can enrol twice.
-                enrolled_ids = set()
 
             # ── SP: sp_achievers_get, sp_domains_get — memoised per request ────
             #
@@ -359,9 +361,6 @@ class CohortList(Resource):
                 return domains[did]
 
             held = _active_checkout_holds([c['id'] for c in items])
-            # Only needed when a cohort on this page names its students.
-            profile = (_get_student_profile(user_id)
-                       if any(AUD.targeted(c) for c in items) else None)
             result = []
             for c in items:
                 achiever = _achiever(c['achiever_id']) if c.get('achiever_id') else None
@@ -414,9 +413,16 @@ class CohortDetail(Resource):
             domain = call_proc_one('sp_domains_get', c['domain_id']) if c.get('domain_id') else None
             enrollment = call_proc_one('sp_cohort_enrollments_get_by_user_cohort', user_id, cohort_id)
 
+            profile = _get_student_profile(user_id) if AUD.targeted(c) else None
+            # Made for other students (e.g. Classes 10-12 for a UG student): not
+            # shown, as in the list, unless the student is already in it.
+            if (not AUD.visible(c, profile)
+                    and not (enrollment and enrollment.get('payment_status') in ('paid', 'free'))):
+                return jsonify(response={'message': 'Cohort not found.'}, status=404, bool=False)
+
             held = _active_checkout_holds([cohort_id]).get(cohort_id, 0)
             data = _cohort_dict(c, achiever, domain, held_seats=held)
-            data['for_you'] = AUD.matches(c, _get_student_profile(user_id))
+            data['for_you'] = AUD.matches(c, profile)
             # 'paid'/'free' is the enrolled set. A 'pending' row is a checkout
             # hold: it greys the seat (available_seats) but is not enrolment,
             # which is why `filled_seats` counts paid students only.
@@ -573,6 +579,12 @@ class CohortEnroll(Resource):
             existing = call_proc_one('sp_cohort_enrollments_get_by_user_cohort', user_id, cohort_id)
             if existing and existing.get('payment_status') in ('paid', 'free'):
                 return jsonify(response={'message': 'You are already enrolled in this cohort.'}, status=409, bool=False)
+
+            # Only the students the cohort was made for may join, also through a
+            # direct request (the list and detail page already hide it).
+            if AUD.targeted(cohort) and not AUD.visible(cohort, _get_student_profile(user_id)):
+                return jsonify(response={'message': f'This cohort is only for: {AUD.label(cohort)}.',
+                                         'reason': 'audience'}, status=403, bool=False)
 
             # ── Skovo Pro members: subscription covers the seat, enrol free ──
             from portal.routes.Subscription.subscription import is_pro

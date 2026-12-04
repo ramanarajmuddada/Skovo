@@ -559,6 +559,10 @@ function BookingDetail({ b, a, onUpdate }) {
   const cls = b.class || {};
   const hhmm = (iso) => (iso ? new Date(iso).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' }) : '');
   const [propose, setPropose] = useState(false);
+  // The link given on the 1-on-1 (or the default one) is used as it is: shown,
+  // not asked for again. "Use a different link" opens the box for this booking.
+  const [changeLink, setChangeLink] = useState(false);
+  const givenLink = !b.meeting_link && b.given_link && !changeLink ? b.given_link : null;
 
   return (
     <div className="space-y-4 max-w-3xl">
@@ -591,7 +595,25 @@ function BookingDetail({ b, a, onUpdate }) {
           {saving ? 'Saving…' : 'Save notes'}
         </button>
       </div>
-      {(b.status === 'pending' || b.status === 'confirmed') && (
+      {(b.status === 'pending' || b.status === 'confirmed') && givenLink && (
+        <div>
+          <p className="block text-xs font-semibold text-slate-600 mb-1.5">Meeting link</p>
+          <div className="flex flex-col sm:flex-row sm:items-center gap-2 p-3 rounded-xl bg-slate-50 border border-slate-200">
+            <a href={givenLink} target="_blank" rel="noopener noreferrer"
+               className="flex-1 min-w-0 text-sm font-medium break-all" style={{ color: 'var(--accent)' }}>
+              {givenLink}
+            </a>
+            <button type="button" onClick={() => { setMeetingLink(givenLink); setChangeLink(true); }}
+              className="text-xs font-semibold text-slate-500 hover:text-slate-800 shrink-0 text-left">
+              Use a different link
+            </button>
+          </div>
+          <p className="text-[11px] text-slate-400 mt-1">
+            From your 1-on-1 settings. {b.status === 'pending' ? 'It is used when you confirm.' : 'The student sees it after you press Start.'}
+          </p>
+        </div>
+      )}
+      {(b.status === 'pending' || b.status === 'confirmed') && !givenLink && (
         <div>
           <label className="block text-xs font-semibold text-slate-600 mb-1.5">Meeting link (Zoom / Google Meet / etc.)</label>
           <div className="flex flex-col sm:flex-row gap-2">

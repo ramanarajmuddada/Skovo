@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { Bell } from 'lucide-react';
 import { adminApi } from '../../services/api';
-import { adminRouteFor, NOTIFS_READ, NOTIFS_NEW } from '../../utils/adminNotifRoute';
+import { NOTIFS_READ, NOTIFS_NEW } from '../../utils/adminNotifRoute';
 
 const PAGE = '/skovo-platform-panel-admin/notifications';
 const POLL_MS = 30000;
@@ -69,9 +69,12 @@ export default function AdminNotifBell() {
     setOpen((o) => !o);
   };
 
+  // A notification opens the Notifications page with that one highlighted, not
+  // the screen it is about (it used to jump straight to Achiever Review). The
+  // page has a button for that screen.
   const openRow = async (n) => {
     setOpen(false);
-    navigate(adminRouteFor(n) || PAGE);
+    navigate(`${PAGE}?n=${encodeURIComponent(n.id)}`);
     if (n.is_read) return;
     try { await adminApi.patch(`/notifications/${n.id}/read`, {}); refresh(); } catch { /* stays unread */ }
   };

@@ -551,6 +551,31 @@ def _session_titles(ids):
     return {r[0]: (r[1], r[2]) for r in rows}
 
 
+def _given_links(ids):
+    """{session_id: link} — the meeting link the achiever already gave for each
+    booking, so confirming never asks for it again. In order: the 1-on-1's link
+    as it is now (they may have changed it since the booking), the link copied
+    onto the booked time, then the achiever's default 1-on-1 link."""
+    ids = [i for i in ids if i]
+    if not ids:
+        return {}
+    from sqlalchemy import bindparam
+    rows = db.session.execute(text(
+        "SELECT x.id, COALESCE(NULLIF(TRIM(o.meeting_link), ''), NULLIF(TRIM(sl.meeting_link), ''),"
+        "                      NULLIF(TRIM(a.session_meeting_link), ''))"
+        "  FROM achiever_sessions x"
+        "  LEFT JOIN achiever_slots sl ON sl.session_id = x.id"
+        "       AND (x.proposed_slot_id IS NULL OR sl.id <> x.proposed_slot_id)"
+        "  LEFT JOIN achiever_offerings o ON o.id = sl.offering_id AND o.status <> 'deleted'"
+        "  LEFT JOIN achievers a ON a.id = x.mentor_id"
+        " WHERE x.id IN :ids").bindparams(bindparam('ids', expanding=True)), {'ids': ids}).fetchall()
+    out = {}
+    for sid, link in rows:
+        if link and not out.get(sid):
+            out[sid] = link
+    return out
+
+
 @_achievers_ns.route('/my-sessions')
 class MyAchieverSessions(Resource):
     @jwt_required()
@@ -914,6 +939,7 @@ class AchieverPortalBookings(Resource):
             result = []
             _rules = CR.rules()
             _titles = _session_titles([s['id'] for s in rows])
+            _given = _given_links([s['id'] for s in rows if not s.get('meeting_link')])
             for s in rows:
                 meet_url = s.get('meeting_link') or None
                 _full = call_proc_one('sp_session_with_times', s['id']) or {}
@@ -932,6 +958,9 @@ class AchieverPortalBookings(Resource):
                     'mentor_notes': s.get('mentor_notes'),
                     'status': s.get('status'),
                     'meeting_link': meet_url,
+                    # The link from the 1-on-1 (or the default one), used when
+                    # the booking has none of its own: shown, not asked for again.
+                    'given_link': None if meet_url else _given.get(s['id']),
                     # NOT serialize_datetime: that appends `Z`, and a slot is not
                     # UTC. /achiever-availability/my-slots stores slot_date and
                     # start_time exactly as the achiever typed them — local wall
@@ -1022,6 +1051,15 @@ class AchieverPortalBookingDetail(Resource):
                                new_status, new_meeting_link, new_mentor_notes, new_no_show)
             if new_status == 'completed':
                 call_proc_one('sp_session_mark_ended', session_id)
+            # Confirmed with no link of its own: save the one the achiever gave
+            # on the 1-on-1 (or their default), so it is not asked for twice and
+            # the booking keeps it from here on.
+            if new_status == 'confirmed' and s and not s.get('meeting_link'):
+                _link = _given_links([session_id]).get(session_id)
+                if _link:
+                    db.session.execute(text("UPDATE achiever_sessions SET meeting_link = :l WHERE id = :i"),
+                                       {'l': _link, 'i': session_id})
+                    s['meeting_link'] = _link
             db.session.commit()
 
             if new_status == 'cancelled':
@@ -1145,10 +1183,7 @@ class AchieverPortalSessionStart(Resource):
                 return jsonify(response={'message': msg}, status=400, bool=False)
             call_proc_one('sp_session_mark_started', session_id)
             if not s.get('meeting_link'):
-                link = db.session.execute(text(
-                    "SELECT COALESCE(sl.meeting_link, a.session_meeting_link) FROM achiever_sessions x"
-                    "  LEFT JOIN achiever_slots sl ON sl.session_id = x.id"
-                    "  LEFT JOIN achievers a ON a.id = x.mentor_id WHERE x.id = :i LIMIT 1"), {'i': session_id}).scalar()
+                link = _given_links([session_id]).get(session_id)
                 if link:
                     db.session.execute(text("UPDATE achiever_sessions SET meeting_link = :l WHERE id = :i"),
                                        {'l': link, 'i': session_id})

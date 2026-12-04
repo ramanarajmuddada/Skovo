@@ -9,6 +9,29 @@ from portal.models import db
 from . import ns, logger
 
 
+def _upcoming_for(user_id, rows):
+    """The rows this student may see, by each cohort's audience (cohort_audience)."""
+    if not rows:
+        return []
+    from sqlalchemy import text, bindparam
+    from portal.helpers import cohort_audience as AUD
+    from portal.routes.Cohorts.cohorts import _get_student_profile
+    ids = [r['id'] for r in rows]
+    targets = {t['id']: t for t in db.session.execute(text(
+        "SELECT id, target_categories, target_degree_cats, target_degrees, target_branches"
+        " FROM cohorts WHERE id IN :ids").bindparams(bindparam('ids', expanding=True)),
+        {'ids': ids}).mappings().all()}
+    if not any(AUD.targeted(t) for t in targets.values()):
+        return list(rows)
+    profile = _get_student_profile(user_id)
+    enrolled = {r[0] for r in db.session.execute(text(
+        "SELECT cohort_id FROM cohort_enrollments WHERE user_id = :u AND payment_status IN ('paid', 'free')"
+        " AND cohort_id IN :ids").bindparams(bindparam('ids', expanding=True)),
+        {'u': user_id, 'ids': ids}).fetchall()}
+    return [r for r in rows
+            if r['id'] in enrolled or AUD.visible(dict(targets.get(r['id']) or {}), profile)]
+
+
 def _as_list(v):
     if isinstance(v, str):
         try:
@@ -48,9 +71,11 @@ class Dashboard(Resource):
             tasks_done = readiness['tasks_completed'] if readiness else 0
             hub_min = opportunity_hub_min_score()
 
-            # Upcoming cohorts (latest 4) — joined with achiever + domain in the SP
+            # Upcoming cohorts (latest 4) — joined with achiever + domain in the SP.
+            # Only those this student may see: a cohort made for other students
+            # (e.g. Classes 10-12 for a UG student) is left out, as in /cohorts.
             cohort_list = []
-            for c in call_proc('sp_dashboard_upcoming_cohorts', 4):
+            for c in _upcoming_for(user_id, call_proc('sp_dashboard_upcoming_cohorts', 40) or [])[:4]:
                 cohort_list.append({
                     'id': c['id'],
                     'title': c['title'],

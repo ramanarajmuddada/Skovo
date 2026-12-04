@@ -12,7 +12,6 @@ import {
   ShieldCheck, UserRound, ClipboardList, LifeBuoy, Gift, } from 'lucide-react';
 import { clearAchieverToken, achieverApi, mediaUrl, publishAchieverUser } from '../../services/api';
 import { useAchieverLifecycle } from '../../hooks/useAchieverLifecycle';
-import { routeFor } from '../../utils/achieverNotifRoute';
 
 const NAV_GROUPS = [
   {
@@ -439,7 +438,10 @@ function AchieverNotifBell() {
               <p className="text-center py-6 text-xs text-slate-400">No notifications yet</p>
             ) : (
               notifs.map(n => (
-                <button type="button" key={n.id} onClick={() => go(routeFor(n) || '/skovo-achiever-portal/notifications')}
+                // Opens the Notifications page with this one highlighted, not the
+                // screen it is about (it used to jump to My Cohorts). The page
+                // has a button for that screen.
+                <button type="button" key={n.id} onClick={() => go(`/skovo-achiever-portal/notifications?n=${encodeURIComponent(n.id)}`)}
                         className="block w-full text-left px-3.5 py-2.5 border-b border-slate-100 last:border-0 hover:bg-slate-50 transition-colors">
                   <p className="text-xs font-semibold text-slate-800 mb-0.5">{n.title}</p>
                   <p className="text-[11px] text-slate-500 line-clamp-2">{n.message}</p>

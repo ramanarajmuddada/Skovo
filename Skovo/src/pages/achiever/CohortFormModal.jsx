@@ -152,6 +152,17 @@ export default function CohortFormModal({
   if (!open) return null;
 
   const sf = (k, v) => setForm((f) => ({ ...f, [k]: v }));
+
+  // % off and Rs off keep their own slabs: switching mode puts the current
+  // slabs aside and brings back the other mode's (or empty ones), never
+  // carrying a percent into rupees or back. Only the chosen mode is saved.
+  const switchOfferType = (next) => setForm((f) => {
+    if (next === f.offer_type) return f;
+    const saved = { ...(f.offer_saved || {}) };
+    if (f.offer_type) saved[f.offer_type] = f.offer_tiers;
+    const blank = [{ seats: '', value: '' }];
+    return { ...f, offer_saved: saved, offer_type: next, offer_tiers: next ? (saved[next] || blank) : blank };
+  });
   const setLearn = (i, v) => {
     const arr = [...form.what_you_learn];
     arr[i] = v;
@@ -671,12 +682,12 @@ export default function CohortFormModal({
                     <div>
                       <p className="text-sm font-semibold text-slate-800">Offer (optional)</p>
                       <p className="text-[11px] text-slate-400 mt-0.5">
-                        Every student sees it. Early students can get a bigger discount: add slabs, e.g. first 3 at 50% off, next 3 at 40%.
+                        Every student who can join sees it. Early students can get a bigger discount: add slabs, e.g. first 3 at 50% off, next 3 at 40%.
                       </p>
                     </div>
                     <div className="grid grid-cols-3 gap-1 p-1 rounded-xl bg-slate-100" role="group" aria-label="Offer type">
                       {[['', 'No offer'], ['percent', '% off'], ['amount', '₹ off']].map(([k, l]) => (
-                        <button key={k || 'none'} type="button" onClick={() => sf('offer_type', k)}
+                        <button key={k || 'none'} type="button" onClick={() => switchOfferType(k)}
                                 className={`min-h-10 rounded-lg text-xs font-semibold ${form.offer_type === k ? 'bg-white shadow-sm text-slate-900' : 'text-slate-500'}`}>
                           {l}
                         </button>

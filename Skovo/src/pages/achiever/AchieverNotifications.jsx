@@ -1,10 +1,10 @@
 import React, { useEffect, useLayoutEffect, useRef, useState, useCallback } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import {
   Bell, CalendarCheck, IndianRupee, ShieldCheck, Info, CheckCheck, Loader2, ChevronRight, MailOpen, Mail,
 } from 'lucide-react';
 import { achieverApi } from '../../services/api';
-import { routeFor as achieverRouteFor } from '../../utils/achieverNotifRoute';
+import { routeFor as achieverRouteFor, routeLabel as achieverRouteLabel } from '../../utils/achieverNotifRoute';
 import {
   PageHeader, EmptyState, ErrorState, Skeleton, useToast,
 } from '../../components/ui/index.jsx';
@@ -117,7 +117,7 @@ const timeOf = (iso) => {
 /** The admin console renders this same screen with its own API client and
  *  links; every prop defaults to the achiever portal. */
 export default function AchieverNotifications({
-  client = achieverApi, routeFor = achieverRouteFor,
+  client = achieverApi, routeFor = achieverRouteFor, linkLabel = achieverRouteLabel,
   emptyText = 'Booking requests, cancellations and payout updates land here.',
   onReadChange, refreshEvent, top = null, className = '',
 }) {
@@ -131,6 +131,13 @@ export default function AchieverNotifications({
   const [more, setMore]       = useState(false);
   const toast = useToast();
   const navigate = useNavigate();
+  // ?n=<id>: the notification picked in the bell, scrolled to and highlighted.
+  const [params] = useSearchParams();
+  const focusId = params.get('n');
+  useEffect(() => {
+    if (!focusId || loading) return;
+    document.getElementById(`notif-${focusId}`)?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+  }, [focusId, loading]);
 
   // Paged: page 1 replaces the list, later pages append ("Load more").
   const fetchPage = useCallback((p) => client.get('/notifications/', { page: p, per_page: PER_PAGE })
@@ -187,8 +194,11 @@ export default function AchieverNotifications({
   };
 
   // Tap: mark read, then go to what it is about (when it is about something).
+  // With linkLabel (the admin panel) a tap only marks it read and the row has
+  // its own button for that screen, so reading notifications never jumps away.
   const openRow = (n) => {
     if (!n.is_read) markRead(n.id);
+    if (linkLabel) return;
     const to = routeFor(n);
     if (to) navigate(to);
   };
@@ -265,12 +275,14 @@ export default function AchieverNotifications({
                 {rows.map(n => {
                   const Icon = ICONS[n.type] || Info;
                   const tint = TINTS[n.type] || 'text-slate-500 bg-slate-100';
-                  const goes = Boolean(routeFor(n));
+                  const to = routeFor(n);
+                  const goes = Boolean(to) && !linkLabel;
+                  const focused = focusId === String(n.id);
                   return (
-                    <div key={n.id} role="button" tabIndex={0}
+                    <div key={n.id} id={`notif-${n.id}`} role="button" tabIndex={0}
                       onClick={() => openRow(n)}
                       onKeyDown={(e) => { if (e.key === 'Enter') openRow(n); }}
-                      className={`relative w-full text-left flex items-start gap-3 px-4 py-3.5 cursor-pointer transition-colors hover:bg-slate-50 ${n.is_read ? '' : 'bg-blue-50/40'}`}>
+                      className={`relative w-full text-left flex items-start gap-3 px-4 py-3.5 cursor-pointer transition-colors hover:bg-slate-50 ${n.is_read ? '' : 'bg-blue-50/40'} ${focused ? 'ring-2 ring-inset ring-blue-400' : ''}`}>
                       {!n.is_read && <span className="absolute left-0 top-3 bottom-3 w-1 rounded-r" style={{ backgroundColor: 'var(--accent)' }} />}
                       <span className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${tint}`}>
                         <Icon size={16} />
@@ -296,6 +308,13 @@ export default function AchieverNotifications({
                               ? <><Mail size={12} /> <span className="sm:hidden">Unread</span><span className="hidden sm:inline">Mark unread</span></>
                               : <><MailOpen size={12} /> <span className="sm:hidden">Read</span><span className="hidden sm:inline">Mark read</span></>}
                           </button>
+                          {linkLabel && to && (
+                            <button type="button" onClick={() => { if (!n.is_read) markRead(n.id); navigate(to); }}
+                                    className="inline-flex items-center gap-0.5 text-xs font-semibold whitespace-nowrap"
+                                    style={{ color: 'var(--accent)' }}>
+                              {linkLabel(n)} <ChevronRight size={12} />
+                            </button>
+                          )}
                         </div>
                       </div>
                       {goes && <ChevronRight size={16} className="shrink-0 self-center text-slate-300" />}

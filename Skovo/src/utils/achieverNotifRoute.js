@@ -21,3 +21,18 @@ export const routeFor = (n) => {
   }
   return ROUTE_OF[n.reference_type];
 };
+
+// The button on a notification that opens that screen. Clicking the
+// notification itself only opens (and marks read on) the Notifications page.
+const LABEL_OF = {
+  [`${BASE}/application`]: 'Open verification',
+  [`${BASE}/bookings`]: 'Open bookings',
+  [`${BASE}/cohorts`]: 'Open My Cohorts',
+  [`${BASE}/earnings`]: 'Open earnings',
+  [`${BASE}/tasks`]: 'Open tasks',
+  [`${BASE}/review-queue`]: 'Open review queue',
+  [BASE]: 'Open dashboard',
+  [`${BASE}/support`]: 'Open support',
+  [`${BASE}/referrals`]: 'Open Refer & Earn',
+};
+export const routeLabel = (n) => LABEL_OF[routeFor(n)] || 'Open';

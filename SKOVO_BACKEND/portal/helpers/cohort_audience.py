@@ -10,9 +10,11 @@ and branch from the course catalogue). Same source on both sides, so a cohort
     target_degrees       single degrees        MBA, BBA, B.Com ...
     target_branches      engineering branches  Mechanical, Civil ... (narrows Engineering)
 
-Every cohort stays visible to every student, as before. The audience is shown on
-the cohort ("For: Engineering, MBA") and marks it "For you" for matching students.
-An empty audience means everyone.
+A cohort with an audience is shown only to students in it (visible()): a cohort
+for Classes 10-12 never reaches a UG student, in the list, the dashboard, the
+detail page or enrolment. A student already enrolled always keeps seeing theirs.
+An empty audience means everyone. The audience is also shown on the cohort
+("For: Engineering, MBA") and marks it "For you" for matching students.
 """
 import json
 
@@ -141,6 +143,12 @@ def matches(c, profile):
             return bool(s_branch) and s_branch in [b.lower() for b in branches]
         return True
     return False
+
+
+def visible(c, profile):
+    """May this student see (and join) the cohort? Everyone-cohorts: yes. Targeted:
+    only a student whose profile is in the audience; no profile, no match."""
+    return not targeted(c) or matches(c, profile)
 
 
 def label(c):

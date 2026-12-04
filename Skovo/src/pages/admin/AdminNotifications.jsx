@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { adminApi } from '../../services/api';
-import { adminRouteFor, NOTIFS_READ, NOTIFS_NEW } from '../../utils/adminNotifRoute';
+import { adminRouteFor, adminRouteLabel, NOTIFS_READ, NOTIFS_NEW } from '../../utils/adminNotifRoute';
 import { WorkQueue } from '../../components/admin/AdminWorkQueue';
 import AchieverNotifications from '../achiever/AchieverNotifications';
 
@@ -26,6 +26,7 @@ export default function AdminNotifications() {
     <AchieverNotifications
       client={adminApi}
       routeFor={adminRouteFor}
+      linkLabel={adminRouteLabel}
       onReadChange={announceRead}
       refreshEvent={NOTIFS_NEW}
       className="p-4 sm:p-6 lg:p-8"
