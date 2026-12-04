@@ -148,7 +148,11 @@ class AdminDashboardSummary(Resource):
                     'sessions': int(d.get('sessions_today') or 0),
                     'sessions_done': int(d.get('sessions_done_today') or 0),
                     'no_shows': int(d.get('no_shows_today') or 0),
+                    'sessions_cancelled': int(d.get('sessions_cancelled_today') or 0),
                     'new_students': int(d.get('students_today') or 0),
+                    # UTC, so the page can say "last joined 3 days ago" on a 0.
+                    'last_student_at': (d['last_student_at'].strftime('%Y-%m-%dT%H:%M:%SZ')
+                                        if d.get('last_student_at') else None),
                     'new_applications': int(d.get('applications_today') or 0),
                     'revenue': n('revenue_today'),
                 },

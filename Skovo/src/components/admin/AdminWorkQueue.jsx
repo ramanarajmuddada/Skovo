@@ -73,13 +73,27 @@ export function WorkQueue({ queues, total }) {
   );
 }
 
+// "today", "yesterday", "3 days ago", or "1 Dec" — for "last joined …".
+function ago(iso) {
+  const t = iso ? new Date(iso) : null;
+  if (!t || isNaN(t)) return null;
+  const day = (x) => { const s = new Date(x); s.setHours(0, 0, 0, 0); return s.getTime(); };
+  const n = Math.round((day(Date.now()) - day(t)) / 86400000);
+  if (n <= 0) return 'today';
+  if (n === 1) return 'yesterday';
+  if (n < 7) return `${n} days ago`;
+  return t.toLocaleDateString('en-IN', { day: 'numeric', month: 'short' });
+}
+
 export function TodayStrip({ today, prev, vs, title = 'Today' }) {
   const d = (k) => (prev ? Number(today[k] || 0) - Number(prev[k] || 0) : null);
+  const last = ago(today.last_student_at);
   const items = [
     { label: 'Sessions', value: today.sessions, icon: Video, tone: 'violet', to: '/skovo-platform-panel-admin/bookings?tab=sessions',
-      sub: `${today.sessions_done} done${today.no_shows ? ` · ${today.no_shows} no-show` : ''}`,
+      sub: `${today.sessions_done} done${today.no_shows ? ` · ${today.no_shows} no-show` : ''}${today.sessions_cancelled ? ` · ${today.sessions_cancelled} cancelled` : ''}`,
       delta: vs && { by: d('sessions'), vs } },
     { label: 'New students',  value: today.new_students, icon: UserPlus, tone: 'blue', to: '/skovo-platform-panel-admin/users',
+      sub: !today.new_students && last ? `Last joined ${last}` : undefined,
       delta: vs && { by: d('new_students'), vs } },
     { label: 'Applications',  value: today.new_applications, icon: Send, tone: 'amber',
       delta: vs && { by: d('new_applications'), vs } },

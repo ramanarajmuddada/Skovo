@@ -61,8 +61,15 @@ BEGIN
              OR failure_reason LIKE '%SLOT_TAKEN%')                AS refunds_failed,
 
         -- ── Activity in the selected range ───────────────────────────────
+        -- Cancelled bookings are not sessions; they are counted on their own
+        -- so the tile does not show 3 when all 3 were called off.
         (SELECT COUNT(*) FROM `achiever_sessions`
-          WHERE created_at >= v_from AND created_at < v_to)                     AS sessions_today,
+          WHERE created_at >= v_from AND created_at < v_to
+            AND IFNULL(status, '') <> 'cancelled')                 AS sessions_today,
+
+        (SELECT COUNT(*) FROM `achiever_sessions`
+          WHERE created_at >= v_from AND created_at < v_to
+            AND status = 'cancelled')                              AS sessions_cancelled_today,
 
         (SELECT COUNT(*) FROM `achiever_sessions`
           WHERE created_at >= v_from AND created_at < v_to
@@ -104,7 +111,9 @@ BEGIN
 
         -- ── Platform totals, for context ─────────────────────────────────
         (SELECT COUNT(*) FROM `achievers` WHERE state = 'active')   AS achievers_active,
-        (SELECT COUNT(*) FROM `users` WHERE deleted_at IS NULL)     AS students_total;
+        (SELECT COUNT(*) FROM `users` WHERE deleted_at IS NULL)     AS students_total,
+        -- So a period with no sign-ups can say when the last one was (UTC).
+        (SELECT MAX(created_at) FROM `users` WHERE deleted_at IS NULL) AS last_student_at;
 END$$
 
 
