@@ -35,12 +35,16 @@ def _price_offer(data, can_charge):
         return price, None, None, None, None
     if kind not in ('percent', 'amount'):
         return None, None, None, None, 'Pick % off or ₹ off.'
+    # A free 1-on-1 has no offer, and 0 off is no discount: both are valid and
+    # mean "no offer", never an error.
     if price <= 0:
-        return None, None, None, None, 'An offer needs a price.'
+        return price, None, None, None, None
     try:
         val = Decimal(str(data.get('offer_value'))).quantize(Decimal('0.01'))
     except (InvalidOperation, TypeError):
         return None, None, None, None, 'Enter how much off.'
+    if val == 0:
+        return price, None, None, None, None
     if kind == 'percent' and not (1 <= val <= 90):
         return None, None, None, None, 'Offer must be 1% to 90% off.'
     if kind == 'amount' and not (1 <= val < price):

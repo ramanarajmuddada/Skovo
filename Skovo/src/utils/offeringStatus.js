@@ -22,10 +22,15 @@ export function offeringStatus(o, ranges, now = new Date()) {
     if (o.available_from && iso < o.available_from) continue;
     if (o.available_to && iso > o.available_to) break;
 
-    // Only hours long enough to fit one session count.
+    // Only hours long enough to fit one session count, cut to the 1-on-1's own
+    // time when it has one, so another 1-on-1's hours never show as this one's.
+    const win = o.time_from && o.time_to ? [mins(o.time_from), mins(o.time_to)] : null;
     const open = ranges
-      .filter((r) => r.day_of_week === dow && mins(r.end_time) - mins(r.start_time) >= o.duration_min)
-      .map((r) => [mins(r.start_time), mins(r.end_time)])
+      .filter((r) => r.day_of_week === dow)
+      .map((r) => (win
+        ? [Math.max(mins(r.start_time), win[0]), Math.min(mins(r.end_time), win[1])]
+        : [mins(r.start_time), mins(r.end_time)]))
+      .filter(([a, b]) => b - a >= o.duration_min)
       .sort((a, b) => a[0] - b[0])
       .filter(([, end]) => i > 0 || end > nowMin);
     if (!open.length) continue;

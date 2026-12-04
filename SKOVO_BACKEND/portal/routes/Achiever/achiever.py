@@ -1493,13 +1493,26 @@ def _offer_from(data, price, session_utc, total_seats, existing=None, used=0):
         return {}, None
     if kind not in ('percent', 'amount'):
         return None, 'Pick % off or ₹ off.'
+    # A free class has no offer, and 0 off is no discount: both are valid and
+    # simply mean "no offer" (cleared), never an error that blocks the cohort.
     if price <= 0:
-        return None, 'An offer needs a price. Free classes cannot have one.'
+        return {}, None
     raw = data.get('offer_tiers')
     if not raw:  # a single offer sent the old way
         raw = [{'seats': data.get('offer_seats'), 'value': data.get('offer_value')}]
     if not isinstance(raw, list) or not 1 <= len(raw) <= 5:
         return None, 'Add between 1 and 5 offer slabs.'
+
+    def _zero(t):
+        try:
+            return str((t or {}).get('value')).strip() != '' and float((t or {}).get('value')) == 0
+        except (TypeError, ValueError):
+            return False
+    raw = list(raw)
+    while raw and _zero(raw[-1]):   # trailing slabs at 0 off: no discount for them
+        raw.pop()
+    if not raw:
+        return {}, None
     tiers, prev = [], None
     for i, t in enumerate(raw):
         n = i + 1

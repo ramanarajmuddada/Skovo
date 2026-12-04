@@ -20,6 +20,17 @@ const EMPTY = {
 
 const MAX_SLABS = 5;
 
+// The offer slabs that actually go out. A free class (price 0) has none, and
+// slabs at 0 off at the end mean "no discount" so they are left out; all of
+// them at 0 is the same as No offer. 0 is a valid answer, never an error.
+const isZero = (v) => String(v).trim() !== '' && Number(v) === 0;
+function offerTiersToSend(form) {
+  if (!form.offer_type || !(parseInt(form.price, 10) > 0)) return [];
+  const tiers = [...form.offer_tiers];
+  while (tiers.length && isZero(tiers[tiers.length - 1].value)) tiers.pop();
+  return tiers;
+}
+
 // The server rounds the platform fee to the paisa (5 x 10% = 0.50, earn 4.50).
 // Rounding it to whole rupees here showed "you earn 4" for the same seat.
 const feeOf = (amount, rate) => Math.round(amount * rate * 100) / 100;
@@ -208,20 +219,22 @@ export default function CohortFormModal({
           ? 'Paid cohorts open after 3 demo sessions with student reviews.'
           : 'Paid cohorts open once your account is verified.';
       }
-      if (form.offer_type) {
+      // A free class (price 0) simply has no offer, and 0 off means no offer:
+      // neither stops the cohort from being created (offerTiersToSend).
+      const sendTiers = offerTiersToSend(form);
+      if (sendTiers.length) {
         const p = parseInt(form.price, 10);
-        if (!(p > 0)) return 'An offer needs a price.';
         let prev = null;
         let counted = 0;
-        for (let i = 0; i < form.offer_tiers.length; i += 1) {
-          const t = form.offer_tiers[i];
+        for (let i = 0; i < sendTiers.length; i += 1) {
+          const t = sendTiers[i];
           const v = parseInt(t.value, 10);
           const n = i + 1;
           if (!(v > 0)) return `Slab ${n}: enter how much off.`;
           if (form.offer_type === 'percent' && v > 90) return `Slab ${n}: at most 90% off.`;
           if (form.offer_type === 'amount' && v >= p) return `Slab ${n}: must be less than ₹${p} off.`;
           if (prev != null && v > prev) return `Slab ${n}: later students cannot get a bigger discount than earlier ones.`;
-          if (t.seats === '' && n !== form.offer_tiers.length) return `Slab ${n}: enter how many students.`;
+          if (t.seats === '' && n !== sendTiers.length) return `Slab ${n}: enter how many students.`;
           if (t.seats !== '' && !(parseInt(t.seats, 10) >= 1)) return `Slab ${n}: at least 1 student.`;
           if (t.seats !== '') counted += parseInt(t.seats, 10);
           prev = v;
@@ -326,9 +339,9 @@ export default function CohortFormModal({
       what_you_learn: form.what_you_learn.filter((s) => s.trim()),
       meeting_link: form.meeting_link.trim() || null,
       refund_template: 'standard',
-      // '' clears the offer (also when the class is free).
-      offer_type: parseInt(form.price, 10) > 0 ? form.offer_type : '',
-      offer_tiers: form.offer_tiers.map((t) => ({
+      // '' clears the offer: a free class, No offer, or every slab at 0 off.
+      offer_type: offerTiersToSend(form).length ? form.offer_type : '',
+      offer_tiers: offerTiersToSend(form).map((t) => ({
         seats: t.seats === '' ? null : parseInt(t.seats, 10),
         value: t.value === '' ? null : parseInt(t.value, 10),
       })),
@@ -682,7 +695,7 @@ export default function CohortFormModal({
                     <div>
                       <p className="text-sm font-semibold text-slate-800">Offer (optional)</p>
                       <p className="text-[11px] text-slate-400 mt-0.5">
-                        Every student who can join sees it. Early students can get a bigger discount: add slabs, e.g. first 3 at 50% off, next 3 at 40%.
+                        Every student who can join sees it. Early students can get a bigger discount: add slabs, e.g. first 3 at 50% off, next 3 at 40%. 0 off means no offer.
                       </p>
                     </div>
                     <div className="grid grid-cols-3 gap-1 p-1 rounded-xl bg-slate-100" role="group" aria-label="Offer type">
@@ -718,7 +731,7 @@ export default function CohortFormModal({
                                   <label className="block text-[11px] font-semibold text-slate-600 mb-1">
                                     {form.offer_type === 'percent' ? '% off' : '₹ off'} <span className="text-red-500">*</span>
                                   </label>
-                                  <input type="number" min="1" value={t.value} onChange={(e) => setTier(i, 'value', e.target.value)}
+                                  <input type="number" min="0" value={t.value} onChange={(e) => setTier(i, 'value', e.target.value)}
                                          placeholder={form.offer_type === 'percent' ? 'e.g. 50' : 'e.g. 20'} className={inputCls} />
                                 </div>
                               </div>
@@ -775,9 +788,10 @@ export default function CohortFormModal({
                     ? `₹${parseInt(form.price, 10).toLocaleString('en-IN')}` : 'Free'],
                   ['Level', form.level || '—'],
                   ['For', audienceSummary(form)],
-                  ...(parseInt(form.price, 10) > 0 && form.offer_type && offerFinal(form.price, form.offer_type, form.offer_tiers[0]?.value) != null
-                    ? [['Offer', `From ₹${money(offerFinal(form.price, form.offer_type, form.offer_tiers[0].value))}`
-                        + (form.offer_tiers.length > 1 ? ` · ${form.offer_tiers.length} slabs` : '')]] : []),
+                  ...(offerTiersToSend(form).length && offerFinal(form.price, form.offer_type, offerTiersToSend(form)[0].value) != null
+                    ? [['Offer', `From ₹${money(offerFinal(form.price, form.offer_type, offerTiersToSend(form)[0].value))}`
+                        + (offerTiersToSend(form).length > 1 ? ` · ${offerTiersToSend(form).length} slabs` : '')]]
+                    : (parseInt(form.price, 10) > 0 ? [['Offer', 'None']] : [])),
                   ['Meeting link', form.meeting_link.trim() ? 'Added' : 'Not added yet'],
                   ['Who can enrol', lateJoinUntil(form.session_date, form.late_join_minutes)
                     ? `Anyone, until ${lateJoinUntil(form.session_date, form.late_join_minutes)} (${parseInt(form.late_join_minutes, 10)} min late joining)`

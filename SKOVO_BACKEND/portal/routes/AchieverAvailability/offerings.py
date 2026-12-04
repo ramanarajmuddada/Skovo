@@ -88,6 +88,27 @@ def _days_set(o):
     return {int(x) for x in raw.split(',') if x.strip().isdigit()} if raw else set(range(7))
 
 
+def _window(o):
+    """(from_min, to_min) of a 1-on-1's own time, or None (any of the achiever's hours)."""
+    a, b = _mins((o or {}).get('time_from')), _mins((o or {}).get('time_to'))
+    return (a, b) if a is not None and b is not None and b > a else None
+
+
+def _ended(o):
+    """Past its last bookable date, or that date's own time is over."""
+    t = _date(o.get('available_to'))
+    if not t:
+        return False
+    today = _ist_today()
+    if t < today:
+        return True
+    w = _window(o)
+    if t == today and w:
+        now = datetime.datetime.utcnow() + datetime.timedelta(minutes=IST_MIN)
+        return now.hour * 60 + now.minute >= w[1] - int(o.get('duration_min') or 0)
+    return False
+
+
 def _offering_dict(o):
     price, final = slot_final_price(o)
     # Still on free demos: students are never quoted a price.
@@ -106,6 +127,10 @@ def _offering_dict(o):
         'days': days, 'days_label': 'Every day' if len(days) == 7 else ', '.join(DAY_SHORT[d] for d in days),
         'available_from': o['available_from'].isoformat() if o.get('available_from') else None,
         'available_to': o['available_to'].isoformat() if o.get('available_to') else None,
+        # Its own time. None = any of the achiever's hours (1-on-1s made before
+        # each had a time of its own).
+        'time_from': _hhmm(_window(o)[0]) if _window(o) else None,
+        'time_to': _hhmm(_window(o)[1]) if _window(o) else None,
         'status': o.get('status'),
     }
 
@@ -190,6 +215,12 @@ def free_times(achiever_id, length, offering=None, dates=None, exclude_session=N
     if not dates:
         return []
     hours = hours_for(achiever_id, dates)
+    # A 1-on-1 with its own time is bookable only inside it, so another 1-on-1's
+    # hours on the same day never open (or move) this one.
+    win = _window(offering) if offering else None
+    if win:
+        hours = {d: [(max(a, win[0]), min(b, win[1])) for a, b in rs if min(b, win[1]) > max(a, win[0])]
+                 for d, rs in hours.items()}
     busy = busy_for(achiever_id, _to_utc(min(dates), 0), _to_utc(max(dates), 24 * 60), exclude_session)
     earliest = datetime.datetime.utcnow() + datetime.timedelta(minutes=_cutoff_min())
     out = []
@@ -264,7 +295,7 @@ def create_booking_slot(achiever_id, date_str, start_str, *, offering_id=None, c
 
 
 # ── validation ────────────────────────────────────────────────────────────────
-def _offering_fields(data, can_charge):
+def _offering_fields(data, can_charge, require_time=False):
     title = (data.get('title') or '').strip()
     if len(title) < 3 or len(title) > 80:
         return None, 'Title must be 3 to 80 characters.'
@@ -292,10 +323,25 @@ def _offering_fields(data, can_charge):
         return None, 'Bookable till cannot be in the past.'
     if f and t and t < f:
         return None, 'Bookable till must be after bookable from.'
+    # Its own time, e.g. 11:15 AM to 12:15 PM. Both or neither (neither keeps an
+    # older 1-on-1 on all of the achiever's hours); a new one must have it.
+    tf_raw, tt_raw = (data.get('time_from') or '').strip(), (data.get('time_to') or '').strip()
+    if tf_raw or tt_raw or require_time:
+        tf, tt = _parse_time(tf_raw), _parse_time(tt_raw)
+        if not tf or not tt:
+            return None, 'Set the time students can book it, from and till.'
+        tf_m, tt_m = tf.hour * 60 + tf.minute, tt.hour * 60 + tt.minute
+        if tt_m <= tf_m:
+            return None, 'The till time must be after the from time.'
+        if tt_m - tf_m < length:
+            return None, f'The time must be at least as long as the session ({length} min).'
+        time_from, time_to = _hhmm(tf_m), _hhmm(tt_m)
+    else:
+        time_from = time_to = None
     return {'title': title, 'about': about, 'duration_min': length, 'price': price, 'offer_type': okind,
             'offer_value': oval, 'offer_ends_at': oends, 'meeting_link': link,
             'days': ','.join(map(str, days)) if days and len(days) < 7 else None,
-            'available_from': f, 'available_to': t}, None
+            'available_from': f, 'available_to': t, 'time_from': time_from, 'time_to': time_to}, None
 
 
 def _can_charge(achiever_id):
@@ -323,9 +369,18 @@ class MyOfferings(Resource):
             for r in rows:
                 d = _offering_dict(r)
                 d['upcoming'] = int(r['upcoming'] or 0)
-                d['expired'] = bool(r.get('available_to') and r['available_to'] < _ist_today())
+                d['expired'] = _ended(r)
+                # The same next bookable time students see (free_times: inside
+                # its hours, not taken, and not past the booking cutoff), so the
+                # achiever's card and the student's card never disagree.
+                if r.get('status') == 'active' and not d['expired']:
+                    times = free_times(me, int(r['duration_min']), offering=dict(r))
+                    d['next_free'] = {'date': times[0]['date'], 'time': times[0]['times'][0]} if times else None
+                else:
+                    d['next_free'] = None
                 out.append(d)
-            return jsonify(response={'offerings': out, 'can_charge': _can_charge(me), 'lengths': LENGTHS},
+            return jsonify(response={'offerings': out, 'can_charge': _can_charge(me), 'lengths': LENGTHS,
+                                     'booking_cutoff_min': _cutoff_min()},
                            status=200, bool=True)
         except Exception as e:
             error_id = capture_error(e)
@@ -342,15 +397,15 @@ class MyOfferings(Resource):
             if CR.paused(me):   # too many strikes: no new 1-on-1s until an admin reviews
                 return jsonify(response={'message': 'New classes are paused until an admin reviews your account.'},
                                status=403, bool=False)
-            f, err = _offering_fields(request.get_json() or {}, _can_charge(me))
+            f, err = _offering_fields(request.get_json() or {}, _can_charge(me), require_time=True)
             if err:
                 return jsonify(response={'message': err}, status=400, bool=False)
             oid = str(uuid.uuid4())
             db.session.execute(text(
                 "INSERT INTO achiever_offerings (id, mentor_id, title, about, duration_min, price, offer_type,"
-                "  offer_value, offer_ends_at, meeting_link, days, available_from, available_to, status)"
+                "  offer_value, offer_ends_at, meeting_link, days, available_from, available_to, time_from, time_to, status)"
                 " VALUES (:id, :m, :title, :about, :duration_min, :price, :offer_type, :offer_value,"
-                "  :offer_ends_at, :meeting_link, :days, :available_from, :available_to, 'active')"),
+                "  :offer_ends_at, :meeting_link, :days, :available_from, :available_to, :time_from, :time_to, 'active')"),
                 {**f, 'id': oid, 'm': me})
             db.session.commit()
             return jsonify(response={'message': '1-on-1 added.', 'id': oid}, status=201, bool=True)
@@ -379,7 +434,8 @@ class MyOffering(Resource):
                 "UPDATE achiever_offerings SET title = :title, about = :about, duration_min = :duration_min,"
                 "  price = :price, offer_type = :offer_type, offer_value = :offer_value,"
                 "  offer_ends_at = :offer_ends_at, meeting_link = :meeting_link, days = :days,"
-                "  available_from = :available_from, available_to = :available_to, updated_at = UTC_TIMESTAMP()"
+                "  available_from = :available_from, available_to = :available_to,"
+                "  time_from = :time_from, time_to = :time_to, updated_at = UTC_TIMESTAMP()"
                 " WHERE id = :id AND mentor_id = :m"), {**f, 'id': offering_id, 'm': me})
             db.session.commit()
             return jsonify(response={'message': 'Saved.'}, status=200, bool=True)

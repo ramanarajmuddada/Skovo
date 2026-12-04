@@ -109,7 +109,7 @@ function TimeRange({ start, end, setStart, setEnd, small, min = 15 }) {
 /* ═══ My 1-on-1s ════════════════════════════════════════════════════════════ */
 const EMPTY = {
   title: '', about: '', duration_min: '60', price: '', offer_type: '', offer_value: '', offer_ends_at: '',
-  meeting_link: '', days: [], available_from: '', available_to: '',
+  meeting_link: '', days: [], available_from: '', available_to: '', time_from: '', time_to: '',
 };
 
 function OfferingModal({ initial, canCharge, onClose, onSaved, ranges = [], onGoHours }) {
@@ -120,22 +120,31 @@ function OfferingModal({ initial, canCharge, onClose, onSaved, ranges = [], onGo
     offer_ends_at: toLocalInput(initial.offer_ends_at), meeting_link: initial.meeting_link || '',
     days: initial.days?.length ? initial.days : EMPTY.days,
     available_from: initial.available_from || '', available_to: initial.available_to || '',
+    time_from: initial.time_from || '', time_to: initial.time_to || '',
   } : EMPTY));
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   const set = (k, v) => setF((x) => ({ ...x, [k]: v }));
   const toggleDay = (d) => set('days', f.days.includes(d) ? f.days.filter((x) => x !== d) : [...f.days, d].sort());
   const final = offerFinal(f.price, f.offer_type, f.offer_value);
+  // A free 1-on-1 (price 0) has no offer, and 0 off means no offer: both are
+  // valid, never an error.
+  const hasOffer = Boolean(f.offer_type) && Number(f.price) > 0
+    && !(String(f.offer_value).trim() !== '' && Number(f.offer_value) === 0);
 
   const check = () => {
     if (f.title.trim().length < 3) return 'Give it a title (at least 3 characters).';
     if (!f.days.length) return 'Pick at least one Bookable on day.';
+    // Its own time: students can book it only inside this, so another
+    // 1-on-1's hours never move or open this one.
+    if (!f.time_from || !f.time_to) return 'Set the time students can book it, from and till.';
+    if (toMins(f.time_to) <= toMins(f.time_from)) return 'The till time must be after the from time.';
+    if (toMins(f.time_to) - toMins(f.time_from) < Number(f.duration_min)) return `The time must be at least as long as the session (${f.duration_min} min).`;
     if (canCharge) {
       if (f.price === '') return 'Enter a price (0 means free).';
       const p = Number(f.price);
       if (!(p >= 0) || p > 100000) return 'Price must be 0 to 1,00,000.';
-      if (f.offer_type) {
-        if (!(p > 0)) return 'An offer needs a price.';
+      if (hasOffer) {
         if (final == null) return f.offer_type === 'percent' ? 'Offer must be 1% to 90% off.' : `Offer must be ₹1 to less than ₹${p} off.`;
       }
     }
@@ -151,11 +160,12 @@ function OfferingModal({ initial, canCharge, onClose, onSaved, ranges = [], onGo
     const body = {
       title: f.title.trim(), about: f.about.trim(), duration_min: Number(f.duration_min),
       price: canCharge ? Number(f.price || 0) : 0,
-      offer_type: canCharge && Number(f.price) > 0 ? f.offer_type : '',
-      offer_value: f.offer_type ? Number(f.offer_value) : null,
-      offer_ends_at: f.offer_type ? (f.offer_ends_at || null) : null,
+      offer_type: canCharge && hasOffer ? f.offer_type : '',
+      offer_value: canCharge && hasOffer ? Number(f.offer_value) : null,
+      offer_ends_at: canCharge && hasOffer ? (f.offer_ends_at || null) : null,
       meeting_link: f.meeting_link.trim(), days: f.days,
       available_from: f.available_from || null, available_to: f.available_to || null,
+      time_from: f.time_from, time_to: f.time_to,
     };
     try {
       const { data } = initial
@@ -230,7 +240,7 @@ function OfferingModal({ initial, canCharge, onClose, onSaved, ranges = [], onGo
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
                     <label className="block text-xs font-semibold text-slate-600 mb-1">{f.offer_type === 'percent' ? '% off' : '₹ off'} <span className="text-red-500">*</span></label>
-                    <input type="number" min="1" value={f.offer_value} onChange={(e) => set('offer_value', e.target.value)}
+                    <input type="number" min="0" value={f.offer_value} onChange={(e) => set('offer_value', e.target.value)}
                            placeholder={f.offer_type === 'percent' ? 'e.g. 20' : 'e.g. 100'} className={inputCls} />
                   </div>
                   <div>
@@ -253,7 +263,7 @@ function OfferingModal({ initial, canCharge, onClose, onSaved, ranges = [], onGo
           <div className="rounded-xl border border-slate-200 p-3 space-y-3">
             <div>
               <p className="text-sm font-bold text-slate-900">When students can book</p>
-              <p className="text-[11px] text-slate-500">Not the offer. Times show only inside your hours (My hours) on these days.</p>
+              <p className="text-[11px] text-slate-500">Not the offer. Students can book it on these days, inside its own time and your hours (My hours).</p>
             </div>
             {(() => {
               // Your hours per day, so a ticked day with no hours is caught here.
@@ -286,6 +296,42 @@ function OfferingModal({ initial, canCharge, onClose, onSaved, ranges = [], onGo
                   );
                 })}
               </div>
+            </div>
+            {/* This 1-on-1's own time. Another 1-on-1 on the same day keeps its
+                own, so adding one never moves or opens the other. */}
+            <div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-semibold text-slate-600 mb-1">Time from <span className="text-red-500">*</span></label>
+                  <TimePicker value={f.time_from} onChange={(v) => set('time_from', v)} step={15} defaultValue="18:00" />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-slate-600 mb-1">Time till <span className="text-red-500">*</span></label>
+                  <TimePicker value={f.time_to} onChange={(v) => set('time_to', v)} step={15} defaultValue="19:00" />
+                </div>
+              </div>
+              <p className="text-[11px] text-slate-400 mt-1">
+                Students can book only inside this time. Your other 1-on-1s keep their own times.
+              </p>
+              {initial && !initial.time_from && (
+                <p className="text-[11px] text-amber-700 mt-1">
+                  This 1-on-1 has no time of its own yet, so it uses all your hours on these days. Set its time and save.
+                </p>
+              )}
+              {(() => {
+                // Days where the chosen time is not inside your hours.
+                if (!f.time_from || !f.time_to || toMins(f.time_to) <= toMins(f.time_from)) return null;
+                const a = toMins(f.time_from); const b = toMins(f.time_to);
+                const len = Number(f.duration_min);
+                const miss = f.days.filter((d) => !ranges.some((r) => r.day_of_week === d
+                  && Math.min(b, toMins(r.end_time)) - Math.max(a, toMins(r.start_time)) >= len)).map((d) => DAY_SHORT[d]);
+                return miss.length ? (
+                  <p className="text-[11px] text-amber-700 mt-1">
+                    Your hours on {miss.join(', ')} don't cover {fmt(f.time_from)}–{fmt(f.time_to)}, so students can't book it those days. Add the time in{' '}
+                    <button type="button" onClick={onGoHours} className="font-semibold underline">My hours</button>.
+                  </p>
+                ) : null;
+              })()}
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
@@ -321,6 +367,7 @@ function OfferingsTab({ onChanged, ranges, onGoHours }) {
   const hasHours = ranges === null || ranges.length > 0;
   const [rows, setRows] = useState([]);
   const [canCharge, setCanCharge] = useState(false);
+  const [cutoff, setCutoff] = useState(null);
   const [loading, setLoading] = useState(true);
   const [failed, setFailed] = useState(false);
   const [edit, setEdit] = useState(null);       // null | 'new' | offering
@@ -336,6 +383,7 @@ function OfferingsTab({ onChanged, ranges, onGoHours }) {
       .then(({ data }) => {
         if (!data.bool) { setFailed(true); return; }
         setRows(data.response.offerings || []); setCanCharge(Boolean(data.response.can_charge));
+        setCutoff(data.response.booking_cutoff_min ?? null);
       })
       .catch(() => setFailed(true))
       .finally(() => setLoading(false));
@@ -414,9 +462,26 @@ function OfferingsTab({ onChanged, ranges, onGoHours }) {
                 </div>
                 <p className="text-xs text-slate-500 mt-1">
                   {lenLabel(o.duration_min)} · {o.days_label}
+                  {o.time_from ? ` · ${fmt(o.time_from)}–${fmt(o.time_to)}` : ''}
                   {o.available_to ? ` · till ${dayLabel(o.available_to)}` : ''}
                 </p>
-                {st.kind === 'upcoming' && (
+                {/* The next time students can actually book, from the server: the
+                    same time the student portal shows. It can be later than the
+                    start of your hours, because bookings close before a start
+                    (booking cutoff) and taken times are skipped. */}
+                {(st.kind === 'upcoming' || st.kind === 'live') && o.next_free !== undefined && (
+                  o.next_free ? (
+                    <p className="text-xs text-blue-700 mt-1">
+                      Students can book next: {o.next_free.date === todayIso() ? 'today' : dayLabel(o.next_free.date)}, {fmt(o.next_free.time)} IST
+                    </p>
+                  ) : (
+                    <p className="text-xs text-amber-700 mt-1">No time students can book in the next 4 weeks.</p>
+                  )
+                )}
+                {(st.kind === 'upcoming' || st.kind === 'live') && o.next_free !== undefined && cutoff > 0 && (
+                  <p className="text-[11px] text-slate-400 mt-0.5">Bookings close {cutoff >= 60 && cutoff % 60 === 0 ? `${cutoff / 60} hr` : `${cutoff} min`} before each start time.</p>
+                )}
+                {st.kind === 'upcoming' && o.next_free === undefined && (
                   <p className="text-xs text-blue-700 mt-1">
                     Next: {st.today ? 'today' : dayLabel(st.date)}, {fmt(`${String(Math.floor(st.startMin / 60)).padStart(2, '0')}:${String(st.startMin % 60).padStart(2, '0')}`)} IST
                   </p>
