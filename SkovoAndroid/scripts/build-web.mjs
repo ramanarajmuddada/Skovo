@@ -26,7 +26,16 @@ const indexPath = path.join(WWW, 'index.html');
 let html = readFileSync(indexPath, 'utf8');
 if (!html.includes('mobile-bridge.js')) {
   html = html.replace('</body>', '    <script src="/mobile-bridge.js"></script>\n  </body>');
-  writeFileSync(indexPath, html);
+}
+// In the app the page must NOT be drawn under the status bar. Without
+// viewport-fit=cover, Capacitor (Android 15+, edge to edge) pads the app clear
+// of the status bar and the bottom navigation bar; see MainActivity.java.
+// The website keeps viewport-fit=cover.
+html = html.replace(/,\s*viewport-fit=cover/, '');
+writeFileSync(indexPath, html);
+if (/viewport-fit=cover/.test(html)) {
+  console.error('Could not remove viewport-fit=cover from the app page');
+  process.exit(1);
 }
 if (!html.includes('mobile-bridge.js')) {
   console.error('Could not add mobile-bridge.js to index.html');

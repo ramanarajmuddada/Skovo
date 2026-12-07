@@ -1386,3 +1386,38 @@ html.dark .nav-sheet { background: #0b1120; }
     font-size: 16px !important;
   }
 }
+
+/* ── Community chat ──────────────────────────────────────────────────────
+   The chat has its own palette, light and dark, instead of borrowing
+   bg-white / bg-emerald-100 / text-slate-*: the global dark-mode overrides
+   above turned the own-message bubble into a 15% green tint over the light
+   chat background while the text went near-white, so "Hi" was unreadable.
+   Every pair below is at least 7:1 (body text) or 4.5:1 (time, labels). */
+.chat-pane {
+  --chat-bg: #efeae2;
+  --chat-mine: #d9fdd3;   --chat-mine-fg: #0b141a;
+  --chat-other: #ffffff;  --chat-other-fg: #0b141a;
+  --chat-meta: #54656f;   --chat-sender: #1d4ed8;
+  --chat-quote: #3b4a54;  --chat-quote-bar: #94a3b8;
+  --chat-chip: rgba(11, 20, 26, 0.07); --chat-chip-mine: #dbeafe;
+  --chat-doubt: #92400e;  --chat-empty: #54656f;
+  background: var(--chat-bg);
+}
+html.dark .chat-pane {
+  --chat-bg: #0b141a;
+  --chat-mine: #004d40;   --chat-mine-fg: #e9edef;
+  --chat-other: #202c33;  --chat-other-fg: #e9edef;
+  --chat-meta: #c3cdd3;   --chat-sender: #7cc4fa;
+  --chat-quote: #c3ccd2;  --chat-quote-bar: #64748b;
+  --chat-chip: rgba(233, 237, 239, 0.12); --chat-chip-mine: rgba(124, 196, 250, 0.25);
+  --chat-doubt: #fcd34d;  --chat-empty: #aebac1;
+}
+.chat-pane .chat-bubble-mine  { background: var(--chat-mine);  color: var(--chat-mine-fg); }
+.chat-pane .chat-bubble-other { background: var(--chat-other); color: var(--chat-other-fg); }
+.chat-pane .chat-meta   { color: var(--chat-meta); }
+.chat-pane .chat-sender { color: var(--chat-sender); }
+.chat-pane .chat-quote  { color: var(--chat-quote); border-left: 2px solid var(--chat-quote-bar); }
+.chat-pane .chat-chip      { background: var(--chat-chip); color: inherit; }
+.chat-pane .chat-chip-mine { background: var(--chat-chip-mine); color: inherit; }
+.chat-pane .chat-doubt  { color: var(--chat-doubt); }
+.chat-pane .chat-empty  { color: var(--chat-empty); }
