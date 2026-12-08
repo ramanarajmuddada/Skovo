@@ -1,5 +1,5 @@
-import React, { useState } from 'react';
-import { useNavigate, Link, useSearchParams } from 'react-router-dom';
+import React, { useEffect, useState } from 'react';
+import { useNavigate, Link, useSearchParams, useLocation } from 'react-router-dom';
 import AuthLayout from '../components/layout/AuthLayout';
 import { useAuth } from '../context/AuthContext';
 import { Button, Input } from '../components/ui/index.jsx';
@@ -26,10 +26,24 @@ const schema = z.object({
 export default function SignUp() {
   const { sendOtp } = useAuth();
   const navigate    = useNavigate();
+  // Back from the code screen via "Change email": keep what was typed.
+  const back = useLocation().state;
+  const pre = (back && back.changeEmail && back.prefill) || null;
 
   const [params] = useSearchParams();
   const [referralCode] = useState(() => rememberReferralCode('student', params.get('ref')));
-  const [form, setForm] = useState({ fullName: '', email: '', password: '', confirmPassword: '' });
+  const [form, setForm] = useState(() => ({
+    fullName: pre?.fullName || '',
+    email: pre?.email || '',
+    password: pre?.password || '',
+    confirmPassword: pre?.password || '',
+  }));
+  // …and put the cursor in the email, selected, ready to type the new one.
+  useEffect(() => {
+    if (!pre) return;
+    const el = document.querySelector('input[name="email"]');
+    if (el) { el.focus(); el.select(); }
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const [errors, setErrors]   = useState({});
   const [showPw, setShowPw]   = useState(false);
   const [showCf, setShowCf]   = useState(false);

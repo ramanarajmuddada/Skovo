@@ -188,7 +188,17 @@ export default function VerifyEmail() {
           </button>
         </p>
         <Link
-          to="/login"
+          // Signing up (the state carries the new account's name): back to
+          // Create Account with what was typed, so only the email needs
+          // changing. Signing in with a code: back to Login. replace, so the
+          // phone's Back button does not return to this code screen.
+          to={full_name
+            ? (referral_code ? `/signup?ref=${encodeURIComponent(referral_code)}` : '/signup')
+            : '/login'}
+          replace
+          state={full_name
+            ? { changeEmail: true, prefill: { fullName: full_name, email: email || '', password: password || '' } }
+            : undefined}
           className="block text-xs transition-opacity hover:opacity-100"
           style={{ color: 'rgba(148,163,184,0.7)' }}
         >
