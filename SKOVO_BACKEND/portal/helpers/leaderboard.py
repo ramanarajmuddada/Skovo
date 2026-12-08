@@ -179,7 +179,9 @@ def _scope_value(stage, profile, scope):
     if scope == 'school':
         return stage.get('institute')
     if scope == 'district':
-        return (profile or {}).get('city')
+        # The picked district; a student who has only a city (from before the
+        # District field) is still grouped by it.
+        return (profile or {}).get('district') or (profile or {}).get('city')
     if scope == 'state':
         return stage.get('state') or (profile or {}).get('state')
     return None
@@ -316,7 +318,8 @@ def close_season(season_label, admin_id, top_n=10):
     from sqlalchemy import text
     combos = db.session.execute(text(
         "SELECT DISTINCT st.stage_group, IFNULL(st.sub_year, '') AS sub_year, "
-        "COALESCE(NULLIF(st.state, ''), p.state) AS state, p.city "
+        "COALESCE(NULLIF(st.state, ''), p.state) AS state, "
+        "COALESCE(NULLIF(p.district, ''), p.city) AS city "
         "FROM student_stages st LEFT JOIN user_profiles p ON p.user_id = st.user_id "
         "WHERE st.status = 'active'")).mappings().all()
     frm = datetime.date(1970, 1, 1)

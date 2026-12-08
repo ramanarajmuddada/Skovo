@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { api } from '../../services/api';
-import { FormSelect, Toast } from '../ui/index.jsx';
+import { Button, FormSelect, Input, Toast } from '../ui/index.jsx';
+import { cityError, tidyCity } from '../../utils/city';
 import { Sparkles, MapPin, GraduationCap, X, Check, ArrowLeft } from 'lucide-react';
 import {
   studentIdentityMissing, studentPathMissing, PATH_FIELD_LABELS,
@@ -31,8 +32,8 @@ export default function PathNudge({
   const [toast, setToast] = useState('');
   const [error, setError] = useState('');
   const [states, setStates] = useState([]);
-  const [cities, setCities] = useState([]);
-  const [loc, setLoc] = useState({ state: '', city: '' });
+  const [districts, setDistricts] = useState([]);
+  const [loc, setLoc] = useState({ state: '', district: '', city: '' });
   const [locSaving, setLocSaving] = useState(false);
   // Two steps when both are missing: where they are, then what they study.
   const [step, setStep] = useState(null);   // 'location' | 'education' | null = first missing
@@ -43,7 +44,7 @@ export default function PathNudge({
     const res = data.response.reservation_category || '';
     setProfile(p);
     setReservation(res);
-    setLoc({ state: p.state || '', city: p.city || '' });
+    setLoc({ state: p.state || '', district: p.district || '', city: p.city || '' });
     const complete = studentPathMissing(p, { reservation_category: res }).length === 0;
     updateUser({
       education_level: p.education_level || p.education_category || null,
@@ -63,9 +64,9 @@ export default function PathNudge({
 
   useEffect(() => {
     const st = states.find(s => s.name === loc.state);
-    if (!st) { setCities([]); return; }
-    api.get(`/auth/cities?state_id=${st.id}`)
-      .then(({ data }) => { if (data.bool) setCities(data.response.cities || []); })
+    if (!st) { setDistricts([]); return; }
+    api.get(`/auth/districts?state_id=${st.id}`)
+      .then(({ data }) => { if (data.bool) setDistricts(data.response.districts || []); })
       .catch(() => {});
   }, [loc.state, states]);
 
@@ -86,12 +87,17 @@ export default function PathNudge({
   const showGoals = wantReservation && reservationMissing;
   const sections = showEdu && showGoals ? 'all' : showEdu ? 'education' : 'goals';
 
+  const locCityErr = cityError(loc.city);
+  const locReady = Boolean(loc.state && loc.district && tidyCity(loc.city) && !locCityErr);
+
   const saveLocation = async (next) => {
-    if (!next.state || !next.city) return;
+    if (!next.state || !next.district || !tidyCity(next.city) || cityError(next.city)) return;
     setLocSaving(true);
     setError('');
     try {
-      const { data } = await api.patch('/profile/', { state: next.state, city: next.city });
+      const { data } = await api.patch('/profile/', {
+        state: next.state, district: next.district, city: tidyCity(next.city),
+      });
       if (!data.bool) {
         setError(data.response?.message || 'Could not save location.');
         return;
@@ -196,32 +202,47 @@ export default function PathNudge({
               <p className="text-sm font-bold text-slate-900 flex items-center gap-1.5">
                 <MapPin size={14} style={{ color: 'var(--accent)' }} /> Where are you?
               </p>
-              <p className="text-xs text-slate-500 mt-0.5 mb-3">Picking your city saves it and takes you to the next step.</p>
-              <div className="grid sm:grid-cols-2 gap-3">
+              <p className="text-xs text-slate-500 mt-0.5 mb-3">Pick your district, type your city, then continue.</p>
+              <div className="grid gap-3">
                 <FormSelect
                   label="State"
                   required
                   value={loc.state}
                   onChange={v => {
-                    const next = { state: v, city: '' };
+                    const next = { state: v, district: '', city: '' };
                     setLoc(next);
                   }}
                   options={states.map(s => ({ value: s.name, label: s.name }))}
                   placeholder="Pick your state"
                 />
                 <FormSelect
+                  label="District"
+                  required
+                  value={loc.district}
+                  onChange={v => setLoc(l => ({ ...l, district: v }))}
+                  disabled={!loc.state || locSaving}
+                  options={districts.map(d => ({ value: d.name, label: d.name }))}
+                  placeholder={loc.state ? 'Select your district' : 'Pick a state first'}
+                />
+                <Input
                   label="City"
                   required
+                  name="city"
                   value={loc.city}
-                  onChange={v => {
-                    const next = { ...loc, city: v };
-                    setLoc(next);
-                    saveLocation(next);
-                  }}
-                  disabled={!loc.state || locSaving}
-                  options={cities.map(c => ({ value: c.name, label: c.name }))}
-                  placeholder={locSaving ? 'Saving…' : loc.state ? 'Pick your city' : 'Pick a state first'}
+                  maxLength={100}
+                  autoComplete="address-level2"
+                  disabled={!loc.district || locSaving}
+                  onChange={e => setLoc(l => ({ ...l, city: e.target.value }))}
+                  onKeyDown={e => { if (e.key === 'Enter' && locReady) saveLocation(loc); }}
+                  placeholder={loc.district ? 'Type your city or town' : 'Pick your district first'}
+                  error={locCityErr || undefined}
                 />
+              </div>
+              <div className="mt-3 flex justify-end">
+                <Button variant="primary" size="md" disabled={!locReady || locSaving}
+                        onClick={() => saveLocation(loc)}>
+                  {locSaving ? 'Saving…' : 'Continue'}
+                </Button>
               </div>
             </div>
           )}

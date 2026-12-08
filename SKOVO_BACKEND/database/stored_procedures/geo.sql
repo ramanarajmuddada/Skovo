@@ -112,4 +112,30 @@ BEGIN
     UPDATE `cities` SET `is_active` = 0 WHERE `id` = p_id;
 END$$
 
+-- ── districts ────────────────────────────────────────────────────────────────
+-- The student's District dropdown. Every district of India, seeded from
+-- database/seeds/india_districts.py by migrate_districts.py.
+
+DROP PROCEDURE IF EXISTS `sp_districts_by_state`$$
+CREATE PROCEDURE `sp_districts_by_state`(IN p_state_id CHAR(36))
+BEGIN
+    SELECT d.`id`, d.`state_id`, d.`name`, s.`code` AS `state_code`, s.`name` AS `state_name`
+      FROM `districts` d
+      JOIN `states` s ON s.`id` = d.`state_id`
+     WHERE d.`state_id` = p_state_id AND d.`is_active` = 1
+     ORDER BY d.`name`;
+END$$
+
+-- Is `p_district` a district of the state named `p_state_name`? Profile saves
+-- check with this, so a district can only be one from the list.
+DROP PROCEDURE IF EXISTS `sp_district_in_state`$$
+CREATE PROCEDURE `sp_district_in_state`(IN p_state_name VARCHAR(100), IN p_district VARCHAR(120))
+BEGIN
+    SELECT d.`name`
+      FROM `districts` d
+      JOIN `states` s ON s.`id` = d.`state_id`
+     WHERE s.`name` = p_state_name AND d.`name` = p_district AND d.`is_active` = 1
+     LIMIT 1;
+END$$
+
 DELIMITER ;

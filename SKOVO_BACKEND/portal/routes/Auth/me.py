@@ -48,6 +48,7 @@ class Me(Resource):
                         'education_level': profile.get('education_level') if profile else None,
                         'stream': profile.get('stream') if profile else None,
                         'city': profile.get('city') if profile else None,
+                        'district': profile.get('district') if profile else None,
                         'state': profile.get('state') if profile else None,
                         'career_interests': _as_list(profile.get('career_interests')) if profile else [],
                     },

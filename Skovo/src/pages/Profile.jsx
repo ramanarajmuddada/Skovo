@@ -16,6 +16,7 @@ import {
 import { validateImageFile, ACCEPT_IMAGE } from '../components/ui/fileRules';
 import AvatarImg from '../components/ui/AvatarImg';
 import { fieldErrors, profilePersonal } from '../schemas/student';
+import { cityError, tidyCity } from '../utils/city';
 
 const MIN_DOB = yearsAgoIso(100);
 const DOB_DEFAULT_VIEW = yearsAgoIso(18);
@@ -52,10 +53,10 @@ export default function Profile() {
   // so it is saved through the consent endpoint and kept out of formData.
   const [dob,      setDob]      = useState('');
   const [dobDraft, setDobDraft] = useState('');
-  // State and city come from their own tables now, so the pair can never fall
-  // out of step and every state in India is reachable.
+  // State and district come from their own tables, so the pair can never fall
+  // out of step and every district in India is reachable; the city is typed.
   const [states, setStates] = useState([]);
-  const [cities, setCities] = useState([]);
+  const [districts, setDistricts] = useState([]);
   const fileRef = useRef(null);
 
   const applyPayload = (data, { keepForm = false } = {}) => {
@@ -75,6 +76,7 @@ export default function Profile() {
         full_name:        data.response.full_name || '',
         phone:            p.phone || '',
         gender:           data.response.gender || '',
+        district:         p.district || '',
         city:             p.city || '',
         state:            p.state || '',
         career_interests: p.career_interests || [],
@@ -100,12 +102,12 @@ export default function Profile() {
       .catch(() => {});
   }, []);
 
-  // Cities follow the chosen state.
+  // Districts follow the chosen state.
   useEffect(() => {
     const st = states.find(s => s.name === formData.state);
     if (!st) return;
-    api.get(`/auth/cities?state_id=${st.id}`)
-      .then(({ data }) => { if (data.bool) setCities(data.response.cities || []); })
+    api.get(`/auth/districts?state_id=${st.id}`)
+      .then(({ data }) => { if (data.bool) setDistricts(data.response.districts || []); })
       .catch(() => {});
   }, [formData.state, states]);
 
@@ -126,8 +128,9 @@ export default function Profile() {
       full_name: formData.full_name || '',
       phone: formData.phone || '',
     });
-    if (!parsed.success) {
-      setFieldErrs(fieldErrors(parsed));
+    const cityMsg = cityError(formData.city);
+    if (!parsed.success || cityMsg) {
+      setFieldErrs({ ...(parsed.success ? {} : fieldErrors(parsed)), ...(cityMsg ? { city: cityMsg } : {}) });
       setSaving(false);
       return;
     }
@@ -148,9 +151,10 @@ export default function Profile() {
         setDob(dobDraft);
       }
 
-      const { data } = await api.patch('/profile/', { ...formData, career_interests: pickedInterests });
+      const sent = { ...formData, city: tidyCity(formData.city) };
+      const { data } = await api.patch('/profile/', { ...sent, career_interests: pickedInterests });
       if (data.bool) {
-        setProfile(p => ({ ...p, ...formData, career_interests: pickedInterests }));
+        setProfile(p => ({ ...p, ...sent, career_interests: pickedInterests }));
         setGender(formData.gender || '');
         updateUser({ full_name: formData.full_name });
         setEditing(false);
@@ -431,23 +435,39 @@ export default function Profile() {
         </div>
         {editing ? (
           <div className="grid sm:grid-cols-2 gap-4">
-            {/* State drives the board, stream and city options everywhere else,
-                so it comes from the states table rather than free text. */}
-            <FormSelect
-              label="State"
-              value={formData.state}
-              onChange={v => { field('state', v); field('city', ''); }}
-              options={states.map(s => ({ value: s.name, label: s.name }))}
-              placeholder="Enter state"
-            />
-            <FormSelect
-              label="City"
-              value={formData.city}
-              onChange={v => field('city', v)}
-              disabled={!formData.state}
-              options={cities.map(c => ({ value: c.name, label: c.name }))}
-              placeholder={formData.state ? 'Enter city' : 'Pick a state first'}
-            />
+            {/* State drives the board, stream and district options everywhere
+                else, so it comes from the states table rather than free text.
+                State → District (picked) → City (typed), one under the other. */}
+            <div className="sm:col-span-2 grid gap-4">
+              <FormSelect
+                label="State"
+                value={formData.state}
+                onChange={v => { field('state', v); field('district', ''); field('city', ''); }}
+                options={states.map(s => ({ value: s.name, label: s.name }))}
+                placeholder="Enter state"
+              />
+              <FormSelect
+                label="District"
+                value={formData.district}
+                onChange={v => field('district', v)}
+                disabled={!formData.state}
+                options={districts.map(d => ({ value: d.name, label: d.name }))}
+                placeholder={formData.state ? 'Select your district' : 'Pick a state first'}
+              />
+              <Input
+                label="City"
+                name="city"
+                value={formData.city}
+                maxLength={100}
+                autoComplete="address-level2"
+                onChange={e => {
+                  field('city', e.target.value);
+                  if (fieldErrs.city) setFieldErrs(p => ({ ...p, city: undefined }));
+                }}
+                placeholder="Type your city or town"
+                error={fieldErrs.city || cityError(formData.city) || undefined}
+              />
+            </div>
             <Input
               label="Phone Number"
               value={formData.phone}
@@ -476,8 +496,9 @@ export default function Profile() {
           <div className="grid sm:grid-cols-2 gap-0">
             {/* Study details live in the Education card below, which owns them. */}
             {[
-              { label: 'City',          value: profile?.city },
               { label: 'State',         value: profile?.state },
+              { label: 'District',      value: profile?.district },
+              { label: 'City',          value: profile?.city },
               { label: 'Phone',         value: profile?.phone },
               { label: 'Date of Birth', value: dob ? `${isoToLong(dob)} · ${ageFrom(dob)} yrs` : null },
               { label: 'Gender',        value: (masters.gender || []).find(g => g.value === gender)?.label || null },
@@ -487,7 +508,7 @@ export default function Profile() {
                 <p className="text-sm font-semibold text-slate-900">{value}</p>
               </div>
             ))}
-            {![profile?.city, profile?.state, profile?.phone].some(Boolean) && (
+            {![profile?.city, profile?.district, profile?.state, profile?.phone].some(Boolean) && (
               <p className="text-sm text-slate-400 italic py-2 col-span-2">No details added — click Edit Profile.</p>
             )}
           </div>

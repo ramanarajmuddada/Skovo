@@ -31,6 +31,7 @@ def init_app(app):
         # `masters` keeps only flat label lists (gender, category, statuses).
         from .states import States
         from .cities import Cities
+        from .districts import Districts
         from .boards import Boards
         from .streams import Streams
         from .course_catalogue import CourseCatalogue

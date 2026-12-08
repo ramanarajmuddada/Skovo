@@ -131,4 +131,18 @@ BEGIN
     SELECT * FROM `user_profiles` WHERE `user_id` = p_user_id LIMIT 1;
 END$$
 
+-- District has its own setter rather than a new sp_profile_upsert parameter:
+-- the upsert is called positionally, so a parameter added to it would break the
+-- running backend for the minute between loading procedures and restarting.
+-- Same three-state contract: NULL keep, '' clear, a value store.
+DROP PROCEDURE IF EXISTS `sp_profile_set_district`$$
+CREATE PROCEDURE `sp_profile_set_district`(IN p_user_id CHAR(36), IN p_district VARCHAR(120))
+BEGIN
+    IF p_district IS NOT NULL THEN
+        UPDATE `user_profiles`
+           SET `district` = NULLIF(p_district, '')
+         WHERE `user_id` = p_user_id;
+    END IF;
+END$$
+
 DELIMITER ;

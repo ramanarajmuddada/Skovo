@@ -1,5 +1,5 @@
 """
-Geography lookups for onboarding and profile: states, then cities in a state.
+Geography lookups for onboarding and profile: states, districts and cities in a state.
 
 Public (no JWT) on purpose — the same lists are needed on the signup side and
 they are not user data. Reads go through stored procedures like everything else.
@@ -48,6 +48,27 @@ class StateList(Resource):
             return jsonify(response={'states': [_state_dict(s) for s in rows]}, status=200, bool=True)
         except Exception as e:
             logger.error(f"GET /auth/states error: {e}")
+            return jsonify(response={'message': 'Internal Server Error', 'error_id': capture_error(e)},
+                           status=500, bool=False)
+
+
+@ns.route('/districts')
+class DistrictList(Resource):
+    @ns.doc(description='Every district of a state (?state_id=), alphabetical. The student '
+                        'picks one; their city is typed.')
+    def get(self):
+        try:
+            state_id = (city_parser.parse_args().get('state_id') or '').strip()
+            if not state_id:
+                return jsonify(response={'message': 'Pass state_id.'}, status=400, bool=False)
+            # ── SP: sp_districts_by_state ────────────────────────────────────
+            rows = call_proc('sp_districts_by_state', state_id) or []
+            return jsonify(response={'districts': [
+                {'id': d.get('id'), 'name': d.get('name'), 'state_id': d.get('state_id'),
+                 'state_code': d.get('state_code')} for d in rows
+            ]}, status=200, bool=True)
+        except Exception as e:
+            logger.error(f"GET /auth/districts error: {e}")
             return jsonify(response={'message': 'Internal Server Error', 'error_id': capture_error(e)},
                            status=500, bool=False)
 

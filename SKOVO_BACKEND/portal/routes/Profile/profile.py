@@ -1,5 +1,6 @@
 from portal.helpers.error_capture import capture_error
 import json
+import unicodedata
 import uuid
 from flask import jsonify, request
 from flask_restx import Resource, reqparse
@@ -12,6 +13,24 @@ from portal.helpers.storage import browser_url, delete_file, object_name
 from portal.helpers import profile_cache
 from portal.helpers.helpers import opportunity_hub_min_score
 from . import ns, logger
+
+# A typed city: letters in any script (with their vowel signs), spaces and
+# . - ' ( ) , — "Navi Mumbai", "St. Thomas Mount", "హైదరాబాద్". Digits and
+# symbols are not a city.
+_CITY_PUNCT = set(" .-'(),")
+
+
+def clean_city(raw):
+    """(value, ok). Collapses runs of spaces; None stays None (not sent)."""
+    if raw is None:
+        return None, True
+    v = ' '.join(str(raw).split())
+    if not v:
+        return '', True
+    ok = (len(v) <= 100 and v[0].isalpha()
+          and all(ch.isalpha() or unicodedata.category(ch).startswith('M') or ch in _CITY_PUNCT
+                  for ch in v))
+    return v, ok
 
 
 def _as_list(v):
@@ -36,6 +55,7 @@ profile_parser.add_argument('avatar_url',                 type=str,  location='j
 profile_parser.add_argument('phone',                      type=str,  location='json', required=False)
 profile_parser.add_argument('gender',                     type=str,  location='json', required=False)
 profile_parser.add_argument('city',                       type=str,  location='json', required=False)
+profile_parser.add_argument('district',                   type=str,  location='json', required=False)
 profile_parser.add_argument('state',                      type=str,  location='json', required=False)
 profile_parser.add_argument('career_interests',           type=list, location='json', required=False)
 # Education — core
@@ -75,6 +95,7 @@ def _profile_dict(profile):
         'education_category':         g('education_category'),
         'stream':                     g('stream'),
         'board':                      g('board'),
+        'district':                   g('district'),
         'city':                       g('city'),
         'state':                      g('state'),
         'career_interests':           _as_list(g('career_interests')),
@@ -261,12 +282,39 @@ class MyProfile(Resource):
                     current = call_proc_one('sp_profile_get_by_user', user_id) or {}
                     level = current.get('education_category')
                 ci = filter_career_interests(level, ci)
+            # City is typed by the student; district is picked from the list for
+            # their state and checked against it here, so the District board
+            # groups every student of one district under one name.
+            city, city_ok = clean_city(g('city'))
+            if not city_ok:
+                return jsonify(response={'message': 'Enter a valid city name (letters only).'},
+                               status=400, bool=False)
+            if city == '':
+                city = None            # not a clear request: keep what is stored
+            district = '' if 'district' in clear else g('district')
+            if isinstance(district, str):
+                district = ' '.join(district.split())
+            new_state = g('state')
+            if district or (new_state is not None and district is None):
+                stored = call_proc_one('sp_profile_get_by_user', user_id) or {}
+                state_for = new_state or stored.get('state') or ''
+                if district:
+                    hit = call_proc_one('sp_district_in_state', state_for, district)
+                    if not hit:
+                        return jsonify(response={'message': 'Pick your district from the list.'},
+                                       status=400, bool=False)
+                    district = hit.get('name')
+                elif new_state != (stored.get('state') or None) and stored.get('district'):
+                    # State changed without a district: the stored one belongs
+                    # to the old state, so it goes.
+                    district = ''
+
             # ── SP: upsert user + profile (partial), derive education_level ────
             call_proc(
                 'sp_profile_upsert',
                 user_id,
                 g('full_name'), g('avatar_url'),
-                g('phone'), g('city'), g('state'),
+                g('phone'), city, g('state'),
                 json.dumps(ci) if ci is not None else None,
                 g('education_level'), g('education_category'),
                 g('school_name'), g('stream'), g('iti_trade'),
@@ -277,6 +325,9 @@ class MyProfile(Resource):
                 g('working_industry'), g('working_experience'), g('working_role'),
                 g('board'),
             )
+            if district is not None:
+                # ── SP: sp_profile_set_district ('' clears) ──────────────────
+                call_proc('sp_profile_set_district', user_id, district)
 
             # The Colleges list caches this profile for a few seconds to keep
             # paging off the database — drop it now so the education banner and

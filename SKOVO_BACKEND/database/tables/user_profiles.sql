@@ -5,6 +5,7 @@ CREATE TABLE IF NOT EXISTS `user_profiles` (
   `id` CHAR(36) NOT NULL,
   `user_id` CHAR(36) NULL,
   `phone` TEXT NULL,
+  `district` VARCHAR(120) NULL,
   `city` VARCHAR(100) NULL,
   `state` VARCHAR(100) NULL,
   `career_interests` JSON NULL,

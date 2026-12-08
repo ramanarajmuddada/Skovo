@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { api } from '../services/api';
 import { useAuth } from '../context/AuthContext';
 import DatePicker from './ui/DatePicker';
+import { cityError, tidyCity } from '../utils/city';
 import { Input, FormSelect, FormMultiSelect, Button } from './ui/index.jsx';
 import { ageFrom, todayIso, yearsAgoIso } from './ui/dateUtils';
 import {
@@ -310,7 +311,7 @@ export default function OnboardingModal({
   const [states,  setStates]  = useState([]);
   const [boards,  setBoards]  = useState([]);
   const [streams, setStreams] = useState([]);
-  const [cities,  setCities]  = useState([]);
+  const [districts, setDistricts] = useState([]);
   // The student's own state CETs — EAPCET in Andhra, KCET in Karnataka. The
   // national list alone only ever worked for the JEE/NEET/CAT crowd.
   const [stateExams, setStateExams] = useState([]);
@@ -326,7 +327,8 @@ export default function OnboardingModal({
   const [course, setCourse] = useState(null);        // course_catalogue row
   const [year,   setYear]   = useState('');
   const [place,  setPlace]  = useState('');          // school / college / institute
-  const [city,   setCity]   = useState('');
+  const [district, setDistrict] = useState('');   // picked from the state's districts
+  const [city,   setCity]   = useState('');          // typed by the student
   const [exam,   setExam]   = useState('');
   const [prep,   setPrep]   = useState('');
   const [industry,   setIndustry]   = useState('');
@@ -402,7 +404,7 @@ export default function OnboardingModal({
     return () => { alive = false; };
   }, []);
 
-  // Board and city lists follow the state — this is what makes the flow work
+  // Board and district lists follow the state — this is what makes the flow work
   // outside one state: pick Telangana and the board list is TSBIE + national.
   // Clearing the old lists happens in the state picker's handler, not here, so
   // this effect only ever fetches.
@@ -411,16 +413,16 @@ export default function OnboardingModal({
     let alive = true;
     Promise.all([
       api.get(`/auth/boards?state_id=${stateId}`).catch(() => ({ data: {} })),
-      api.get(`/auth/cities?state_id=${stateId}`).catch(() => ({ data: {} })),
+      api.get(`/auth/districts?state_id=${stateId}`).catch(() => ({ data: {} })),
     ]).then(([b, c]) => {
       if (!alive) return;
       setBoards(b.data?.response?.boards || []);
-      setCities(c.data?.response?.cities || []);
+      setDistricts(c.data?.response?.districts || []);
     });
     return () => { alive = false; };
   }, [stateId]);
 
-  // State CETs follow the state, the same way boards and cities do.
+  // State CETs follow the state, the same way boards and districts do.
   useEffect(() => {
     const code = states.find(s => s.id === stateId)?.code;
     if (!code) return;
@@ -476,13 +478,16 @@ export default function OnboardingModal({
   // Profile already there, only the date of birth missing: ask just for that.
   const dobOnly = !needsProfile && !consentDone;
   const screen1Ready = dobOnly ? Boolean(dob) : Boolean(cat && stateId && (consentDone || dob));
-  const screen2Ready = Boolean(stateId) && (() => {
-    if (isGapYear) return Boolean(city);
-    if (isSchool)  return Boolean(board && city && place && (cat === 'school_10th' || stream));
-    if (courseLevel) return Boolean(course && year && city && place);
-    if (examType)  return Boolean(exam && prep && city);
-    if (isWorking) return Boolean(industry && experience && city);
-    return Boolean(city);
+  // Where they are: a district from the list and a typed city.
+  const cityErr = cityError(city);
+  const placeOk = Boolean(district && tidyCity(city) && !cityErr);
+  const screen2Ready = Boolean(stateId) && placeOk && (() => {
+    if (isGapYear) return true;
+    if (isSchool)  return Boolean(board && place && (cat === 'school_10th' || stream));
+    if (courseLevel) return Boolean(course && year && place);
+    if (examType)  return Boolean(exam && prep);
+    if (isWorking) return Boolean(industry && experience);
+    return true;
   })() && (consentDone || Boolean(dob)) && Boolean(gender);
   const isCollegeGoal = ['ug', 'pg', 'phd', 'professional_course', 'working'].includes(cat);
   const goalRows = (isCollegeGoal ? masters.career_goal_college : masters.career_goal_school) || [];
@@ -576,7 +581,8 @@ export default function OnboardingModal({
       const profile = {
         education_category: cat,
         state: stateName,
-        city,
+        district,
+        city: tidyCity(city),
         board:  isSchool ? board : undefined,
         stream: isSchool ? planStream : undefined,
         school_name: isSchool ? place : undefined,
@@ -695,8 +701,8 @@ export default function OnboardingModal({
                         onChange={v => {
                           // Everything downstream of the state is now stale.
                           setStateId(v);
-                          setBoards([]); setCities([]); setStreams([]);
-                          setBoard(''); setStream(''); setCity('');
+                          setBoards([]); setDistricts([]); setStreams([]);
+                          setBoard(''); setStream(''); setDistrict(''); setCity('');
                         }}
                         options={states.map(s => ({ value: s.id, label: s.name }))} />
   );
@@ -771,11 +777,19 @@ export default function OnboardingModal({
                 {stateName && <span className="font-normal opacity-70">· {stateName}</span>}
               </div>
 
-              <div className="grid sm:grid-cols-2 gap-4">
+              {/* State → District (every district of the state) → City (typed). */}
+              <div className="space-y-4">
                 {stateField}
-                <Select label="City" required value={city} onChange={setCity}
-                        placeholder={stateId ? 'Select your city' : 'Pick your state first'}
-                        options={cities.map(c => ({ value: c.name, label: c.name }))} />
+                <Select label="District" required value={district} onChange={setDistrict}
+                        disabled={!stateId}
+                        placeholder={stateId ? 'Select your district' : 'Pick your state first'}
+                        options={districts.map(d => ({ value: d.name, label: d.name }))} />
+                <Input label="City" required name="city" value={city} maxLength={100}
+                       autoComplete="address-level2"
+                       placeholder={district ? 'Type your city or town' : 'Pick your district first'}
+                       disabled={!district}
+                       error={cityErr || undefined}
+                       onChange={e => setCity(e.target.value)} />
               </div>
 
               {isSchool && (

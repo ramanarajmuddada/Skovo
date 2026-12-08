@@ -13,6 +13,10 @@ class UserProfiles(db.Model):
     user_id = db.Column(db.CHAR(36), unique=True)
 
     phone = db.Column(db.Text)
+    # District is picked from the `districts` list (so every student of one
+    # district is stored under the same name — the District leaderboard groups
+    # on it); city is typed by the student.
+    district = db.Column(db.String(120))
     city  = db.Column(db.String(100))
     state = db.Column(db.String(100))
 

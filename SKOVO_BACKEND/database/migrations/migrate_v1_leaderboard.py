@@ -149,7 +149,7 @@ BOARD_BASE = """
        AND (p_branch IS NULL OR p_branch = '' OR IFNULL(st.branch, '') = p_branch)
        AND (p_scope = 'india'
             OR (p_scope = 'school'   AND IFNULL(st.institute, '') = IFNULL(p_scope_value, '') AND IFNULL(p_scope_value, '') <> '')
-            OR (p_scope = 'district' AND IFNULL(p.city, '') = IFNULL(p_scope_value, '') AND IFNULL(p_scope_value, '') <> '')
+            OR (p_scope = 'district' AND COALESCE(NULLIF(p.district, ''), p.city, '') = IFNULL(p_scope_value, '') AND IFNULL(p_scope_value, '') <> '')
             OR (p_scope = 'state'    AND COALESCE(NULLIF(st.state, ''), p.state, '') = IFNULL(p_scope_value, '') AND IFNULL(p_scope_value, '') <> ''))
 """
 
