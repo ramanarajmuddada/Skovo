@@ -8,6 +8,7 @@ import { useAuth } from '../../context/AuthContext';
 import { useTheme } from '../../context/ThemeContext';
 import ThemeDropdown from '../ui/ThemeDropdown';
 import { api, mediaUrl } from '../../services/api';
+import { useUnreadCount } from '../../utils/notifEvents';
 import { isStudentPathComplete } from '../../config/educationPathways';
 import OnboardingModal from '../OnboardingModal';
 import {
@@ -376,18 +377,15 @@ function UserMenu({ user }) {
 }
 
 function NotifBell() {
-  const [count, setCount] = useState(0);
+  // Re-read from the server whenever read state changes or the app comes back
+  // to the foreground (see utils/notifEvents).
+  const [count, setCount] = useUnreadCount(api);
   const navigate = useNavigate();
   const BASE_URL = import.meta.env.VITE_API_HOST
     ? `https://${import.meta.env.VITE_API_HOST}/v1`
     : '/v1';
 
   useEffect(() => {
-    // Initial fetch
-    api.get('/notifications/unread-count')
-      .then(({ data }) => { if (data.bool) setCount(data.response.count || 0); })
-      .catch(() => {});
-
     // SSE for real-time updates
     const token = localStorage.getItem('access_token');
     if (!token || !window.EventSource) return;
@@ -407,11 +405,13 @@ function NotifBell() {
     es.onerror = () => { es.close(); };
 
     return () => { es.close(); };
-  }, [BASE_URL]);
+  }, [BASE_URL, setCount]);
 
   return (
     <button
-      onClick={() => { setCount(0); navigate('/notifications'); }}
+      // Opening the page does not read anything: the badge keeps the real
+      // number until notifications are actually marked read there.
+      onClick={() => navigate('/notifications')}
       className="relative min-h-11 min-w-11 p-2 text-slate-500 hover:text-slate-800 hover:bg-slate-100 rounded-xl transition-all"
       title="Notifications"
     >

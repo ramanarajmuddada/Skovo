@@ -1,6 +1,7 @@
 import React, { useEffect, useState, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { api } from '../services/api';
+import { notifsChanged } from '../utils/notifEvents';
 import { PageHeader, EmptyState, Card, Button, StudentPage, Toast } from '../components/ui/index.jsx';
 import { LoadError } from '../components/ui/TableComponents';
 import {
@@ -138,7 +139,11 @@ export default function Notifications() {
   const markRead = async (id) => {
     try {
       await api.patch(`/notifications/${id}/read`);
-      setNotifs((prev) => prev.map((n) => n.id === id ? { ...n, is_read: true } : n));
+      setNotifs((prev) => {
+        const next = prev.map((n) => n.id === id ? { ...n, is_read: true } : n);
+        notifsChanged(next.filter((n) => !n.is_read).length);
+        return next;
+      });
     } catch {}
   };
 
@@ -154,6 +159,7 @@ export default function Notifications() {
       const { data } = await api.post('/notifications/mark-all-read');
       if (data.bool) {
         setNotifs((prev) => prev.map((n) => ({ ...n, is_read: true })));
+        notifsChanged(0);
         flash('All notifications marked as read.');
       } else flash(data.response?.message || 'Could not mark them as read.', 'error');
     } catch { flash('Could not mark them as read.', 'error'); }

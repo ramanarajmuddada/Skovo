@@ -75,4 +75,20 @@ BEGIN
      ORDER BY `created_at` ASC LIMIT 20;
 END$$
 
+-- SSE stream poll, used instead of sp_notif_stream_after: the rows created in
+-- the last p_window_sec seconds (database clock). The stream remembers which of
+-- these it has already sent, so each notification goes out once, and only
+-- notifications created after the client connected go out at all.
+-- (sp_notif_stream_after compared random UUIDs as if they were in time order,
+-- so it replayed old notifications on every connect and kept resending them,
+-- and each replay of an unread one added 1 to the bell.)
+DROP PROCEDURE IF EXISTS `sp_notif_stream_recent`$$
+CREATE PROCEDURE `sp_notif_stream_recent`(IN p_user_id CHAR(36), IN p_window_sec INT)
+BEGIN
+    SELECT * FROM `notification_logs`
+     WHERE `user_id` = p_user_id
+       AND `created_at` >= UTC_TIMESTAMP() - INTERVAL p_window_sec SECOND
+     ORDER BY `created_at` ASC, `id` ASC LIMIT 50;
+END$$
+
 DELIMITER ;

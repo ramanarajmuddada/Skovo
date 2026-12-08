@@ -11,6 +11,7 @@ import {
   Menu, X, Star, ChevronRight, Tag, Clock, TrendingUp, Bell, Ticket,
   ShieldCheck, UserRound, ClipboardList, LifeBuoy, Gift, } from 'lucide-react';
 import { clearAchieverToken, achieverApi, mediaUrl, publishAchieverUser } from '../../services/api';
+import { useUnreadCount, notifsChanged } from '../../utils/notifEvents';
 import { useAchieverLifecycle } from '../../hooks/useAchieverLifecycle';
 
 const NAV_GROUPS = [
@@ -357,7 +358,8 @@ function UserMenu({ canProfile }) {
 }
 
 function AchieverNotifBell() {
-  const [count, setCount]   = useState(0);
+  // Kept in step with the Notifications page and app resume (utils/notifEvents).
+  const [count, setCount]   = useUnreadCount(achieverApi);
   const [notifs, setNotifs] = useState([]);
   const [open, setOpen]     = useState(false);
   const ref = useRef(null);
@@ -368,10 +370,6 @@ function AchieverNotifBell() {
     : '/v1';
 
   useEffect(() => {
-    achieverApi.get('/notifications/unread-count')
-      .then(({ data }) => { if (data.bool) setCount(data.response.count || 0); })
-      .catch(() => {});
-
     const token = localStorage.getItem('achiever_access_token');
     if (!token || !window.EventSource) return;
     const url = `${BASE_URL}/notifications/stream?token=${encodeURIComponent(token)}`;
@@ -386,7 +384,7 @@ function AchieverNotifBell() {
     };
     es.onerror = () => { es.close(); };
     return () => { es.close(); };
-  }, [BASE_URL]);
+  }, [BASE_URL, setCount]);
 
   useEffect(() => {
     function handle(e) { if (ref.current && !ref.current.contains(e.target)) setOpen(false); }
@@ -399,7 +397,7 @@ function AchieverNotifBell() {
       achieverApi.get('/notifications/').then(({ data }) => {
         if (data.bool) setNotifs(data.response.notifications || []);
       }).catch(() => {});
-      achieverApi.post('/notifications/mark-all-read', {}).catch(() => {});
+      achieverApi.post('/notifications/mark-all-read', {}).then(() => notifsChanged(0)).catch(() => {});
     }
     setOpen(o => !o);
     setCount(0);

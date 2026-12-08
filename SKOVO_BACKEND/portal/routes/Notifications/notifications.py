@@ -128,7 +128,14 @@ class NotificationStream(Resource):
             return jsonify(response={'message': 'Invalid token'}, status=401, bool=False)
 
         def generate(uid, claims):
-            last_id = None
+            # Only notifications created after the client connected, each sent
+            # once. The window is far wider than the 4 s poll, so nothing new
+            # is skipped; `seen` holds the ids inside it that already went out
+            # (or existed at connect), and forgets them as they leave it.
+            # The bell loads the real unread count itself; replaying old rows
+            # here used to add each unread one to it a second time.
+            window_sec = 60
+            seen = None
             cycles = 0
             yield ": connected\n\n"
             while True:
@@ -137,14 +144,24 @@ class NotificationStream(Resource):
                     yield "event: revoked\ndata: {}\n\n"
                     break
                 try:
-                    notifs = call_proc('sp_notif_stream_after', uid, last_id)
-                    for n in notifs:
-                        last_id = n.get('id')
+                    rows = call_proc('sp_notif_stream_recent', uid, window_sec)
+                    ids = [str(n.get('id')) for n in rows]
+                    fresh = [] if seen is None else [n for n, i in zip(rows, ids) if i not in seen]
+                    seen = set(ids)
+                    for n in fresh:
                         yield f"data: {json.dumps(_serialize(n))}\n\n"
-                    if not notifs:
+                    if not fresh:
                         yield ": ping\n\n"
+                    # End the read transaction: under REPEATABLE READ the next
+                    # poll would otherwise see the snapshot from the first one
+                    # and never notice a notification created since.
+                    db.session.rollback()
                 except Exception as e:
                     logger.error(f"SSE stream error: {e}")
+                    try:
+                        db.session.rollback()
+                    except Exception:
+                        pass
                     yield ": error\n\n"
                 time.sleep(4)
 

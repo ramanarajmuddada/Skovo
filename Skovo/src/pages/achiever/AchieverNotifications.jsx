@@ -4,6 +4,7 @@ import {
   Bell, CalendarCheck, IndianRupee, ShieldCheck, Info, CheckCheck, Loader2, ChevronRight, MailOpen, Mail,
 } from 'lucide-react';
 import { achieverApi } from '../../services/api';
+import { notifsChanged } from '../../utils/notifEvents';
 import { routeFor as achieverRouteFor, routeLabel as achieverRouteLabel } from '../../utils/achieverNotifRoute';
 import {
   PageHeader, EmptyState, ErrorState, Skeleton, useToast,
@@ -177,6 +178,7 @@ export default function AchieverNotifications({
     try {
       await client.post('/notifications/mark-all-read', {});
       onReadChange?.();
+      notifsChanged(0);
       // Optimistic locally too, so the list settles even if the reload is slow.
       setItems(list => list.map(n => ({ ...n, is_read: true })));
       load();
@@ -189,7 +191,7 @@ export default function AchieverNotifications({
 
   const markUnread = async (id) => {
     setItems(list => list.map(n => (n.id === id ? { ...n, is_read: false } : n)));
-    try { await client.patch(`/notifications/${id}/unread`, {}); onReadChange?.(); }
+    try { await client.patch(`/notifications/${id}/unread`, {}); onReadChange?.(); notifsChanged(); }
     catch { toast.error("Couldn't mark it unread"); setItems(list => list.map(n => (n.id === id ? { ...n, is_read: true } : n))); }
   };
 
@@ -206,7 +208,7 @@ export default function AchieverNotifications({
   const markRead = async (id) => {
     setItems(list => list.map(n => (n.id === id ? { ...n, is_read: true } : n)));
     // PATCH, not POST — mark-all-read is the POST one.
-    try { await client.patch(`/notifications/${id}/read`, {}); onReadChange?.(); } catch { /* ignore */ }
+    try { await client.patch(`/notifications/${id}/read`, {}); onReadChange?.(); notifsChanged(); } catch { /* ignore */ }
   };
 
   const unread = items.filter(n => !n.is_read).length;
