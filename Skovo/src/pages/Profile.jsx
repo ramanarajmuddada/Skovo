@@ -334,17 +334,21 @@ export default function Profile() {
                 error={fieldErrs.full_name}
               />
             ) : (
-              <h2 className="text-lg font-bold text-slate-900">{fullName}</h2>
+              <h2 className="text-lg font-bold text-slate-900 [overflow-wrap:anywhere]">{fullName}</h2>
             )}
-            <div className="flex flex-wrap items-center gap-3 mt-1.5">
+            {/* min-w-0 + overflow-wrap: a long email is one unbreakable word,
+                so without them it pushes past the card on a narrow phone. */}
+            <div className="flex flex-wrap items-center gap-3 mt-1.5 min-w-0">
               {(user?.email) && (
-                <span className="flex items-center gap-1 text-sm text-slate-500">
-                  <Mail size={13} /> {user.email}
+                <span className="flex items-center gap-1 text-sm text-slate-500 min-w-0 max-w-full">
+                  <Mail size={13} className="shrink-0" />
+                  <span className="min-w-0 [overflow-wrap:anywhere]">{user.email}</span>
                 </span>
               )}
               {(user?.phone || profile?.phone) && (
-                <span className="flex items-center gap-1 text-sm text-slate-500">
-                  <Phone size={13} /> {user?.phone || profile?.phone}
+                <span className="flex items-center gap-1 text-sm text-slate-500 min-w-0 max-w-full">
+                  <Phone size={13} className="shrink-0" />
+                  <span className="min-w-0 [overflow-wrap:anywhere]">{user?.phone || profile?.phone}</span>
                 </span>
               )}
             </div>
