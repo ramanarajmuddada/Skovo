@@ -63,6 +63,7 @@ const MASTER_TYPES = [
   'onboarding_category', 'govt_exam', 'entrance_exam', 'career_interest', 'category',
   'industry', 'experience_range', 'prep_stage',
   'year_iti', 'year_diploma', 'year_ug', 'year_pg', 'year_phd', 'year_professional',
+  'career_goal_school', 'career_goal_college',
 ].join(',');
 
 const opts = (rows) => (rows || []).map(r => ({ value: r.value, label: r.label }));
@@ -444,6 +445,7 @@ export default function EducationGoals({
     try {
       const { data } = await api.put('/profile/goals', {
         target_exams:  goalForm.target_exams || [],
+        target_courses: goalForm.target_courses || [],
         reservation_category: goalForm.reservation_category,
       });
       if (!data.bool) throw new Error(data.response?.message || 'Failed to save');
@@ -706,6 +708,24 @@ export default function EducationGoals({
                   ...(types.includes('entrance_exam') ? [...opts(stateExams), ...opts(stageEntranceExams)] : []),
                   ...(types.includes('govt_exam') ? opts(masters.govt_exam) : []),
                 ];
+              })()} />
+            {/* The saved "Want to study" stays in the form while editing (it
+                used to have no field here, so it looked deleted until Cancel).
+                Options: the stage's goal list plus whatever is already saved —
+                a course picked at sign-up (Diploma — Civil) is not in any list. */}
+            <FormMultiSelect
+              label="Want to study"
+              max={5}
+              placeholder="Pick what you want to study or become"
+              values={goalForm.target_courses || []}
+              onChange={v => setG('target_courses', v)}
+              options={(() => {
+                const college = ['ug', 'pg', 'phd', 'professional_course', 'working'].includes(profileStage);
+                const rows = opts(college ? masters.career_goal_college : masters.career_goal_school);
+                const have = new Set(rows.map(r => r.value));
+                const saved = [...new Set([...(goals?.target_courses || []), ...(goalForm.target_courses || [])])]
+                  .filter(v => !have.has(v)).map(v => ({ value: v, label: v }));
+                return [...saved, ...rows];
               })()} />
             <FormSelect
               label="Reservation category" required
