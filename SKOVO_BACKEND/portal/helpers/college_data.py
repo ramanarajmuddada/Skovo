@@ -7,6 +7,7 @@ and a college must be judged "already listed" the same way at all of them.
 """
 import re
 import unicodedata
+from difflib import SequenceMatcher
 
 OWNERSHIPS = ('government', 'private')
 TYPES = ('government', 'private', 'deemed', 'autonomous')
@@ -52,7 +53,53 @@ def name_key(name):
     if words[:1] == ['the']:
         words = words[1:]
     words = ['engineering' if w in ('engg', 'engineeering') else w for w in words]
-    return ' '.join(words)
+    joined, initials = [], False
+    for w in words:                           # "M.V.S.R." and "MVSR" are one word
+        if len(w) == 1 and initials:
+            joined[-1] += w
+        else:
+            joined.append(w)
+        initials = len(w) == 1
+    return ' '.join(joined)
+
+
+def _compact(name):
+    """name_key without spaces: "Vignana Jyothi" and "Vignanajyothi" agree."""
+    return name_key(name).replace(' ', '')
+
+
+def site_key(url):
+    """The address two spellings of one college website share, or None for a
+    blank or a government portal, which serves many colleges at once."""
+    m = re.match(r'(?i)^\s*(?:https?://)?(?:www\.)?([^/?#\s:]+)(?::\d+)?([^?#\s]*)', str(url or ''))
+    if not m or '.' not in m.group(1):
+        return None
+    host, path = m.group(1).lower(), m.group(2).lower()
+    if host.endswith('.gov.in'):
+        return None
+    path = re.sub(r'/(index|home|default)\.[a-z]+$', '', path.rstrip('/')).rstrip('/')
+    return host + path
+
+
+# A name with one of these and a name without it are two institutions, however
+# alike they look and whatever website they share.
+_SETS_APART = {'women', 'womens', 'girls', 'boys', 'pharmacy', 'pharmaceutical', 'law', 'management',
+               'nursing', 'dental', 'medical', 'education', 'polytechnic', 'university', 'pg'}
+_CLOSE = 0.85
+
+
+def close_names(a, b):
+    """One name, allowing for a typo or a trailing place. Only for use beside
+    other evidence: different colleges can read this alike."""
+    ka, kb = name_key(a), name_key(b)
+    if set(ka.split()) & _SETS_APART != set(kb.split()) & _SETS_APART:
+        return False
+    forms = []
+    for name in (a, b):
+        head = str(name or '').split(',')[0]
+        forms.append({_compact(name)} | ({_compact(head)} if len(head.split()) >= 4 else set()))
+    return any(SequenceMatcher(None, x, y, autojunk=False).ratio() >= _CLOSE
+               for x in forms[0] for y in forms[1])
 
 
 def acronyms(name):
@@ -85,12 +132,21 @@ def same_location(a, b):
     return not (da and db_)
 
 
+def _head(name):
+    """The name before any address that follows it, where that is long enough
+    to identify a college ("Government Degree College" is not)."""
+    head = name_key(str(name or '').split(',')[0])
+    return head.replace(' ', '') if len(head.split()) >= 4 else None
+
+
 class Directory:
     """The colleges already listed, indexed for duplicate checks."""
 
     def __init__(self, rows=()):
         self._by_key = {}
         self._by_acronym = {}
+        self._by_site = {}
+        self._by_head = {}
         for r in rows:
             self.add(r)
 
@@ -99,29 +155,53 @@ class Directory:
                'city': row.get('city', row.get('location_city')),
                'state': row.get('state', row.get('location_state')),
                'district': row.get('district'),
+               'website_url': row.get('website_url'),
                'is_active': row.get('is_active', 1)}
-        self._by_key.setdefault(name_key(rec['name']), []).append(rec)
+        self._by_key.setdefault(_compact(rec['name']), []).append(rec)
+        if _head(rec['name']):
+            self._by_head.setdefault(_head(rec['name']), []).append(rec)
+        site = site_key(rec['website_url'])
+        if site:
+            self._by_site.setdefault(site, []).append(rec)
         for a in acronyms(rec['name']):
             self._by_acronym.setdefault(a, []).append(rec)
 
-    def duplicate(self, rec):
-        """The listed college this record is, or None."""
-        for other in self._by_key.get(name_key(rec.get('name')), []):
+    def _on_site(self, rec):
+        """Listed colleges in this record's state that use its website."""
+        state = _place(rec.get('state'))
+        return [r for r in self._by_site.get(site_key(rec.get('website_url')), [])
+                if not state or not r['state'] or _place(r['state']) == state]
+
+    def duplicate(self, rec, by_website=True):
+        """The listed college this record is, or None.
+
+        The same name in the same place, or a close name on a website that
+        only that one college uses — which survives a different district.
+        """
+        for other in self._by_key.get(_compact(rec.get('name')), []):
             if same_location(rec, other):
                 return other
+        if by_website:
+            sharing = self._on_site(rec)
+            if len(sharing) == 1 and close_names(rec.get('name'), sharing[0]['name']):
+                return sharing[0]
         return None
 
     def similar(self, rec):
-        """Possible matches to show a person: same acronym, or a name that
-        contains the other. Never acted on automatically."""
+        """Possible matches to show a person: the same name in another district or
+        before the address, the same website, the same acronym, or a name that
+        contains the other.
+        Never acted on automatically."""
         key = name_key(rec.get('name'))
         if not key:
             return []
-        found = list(self._by_acronym.get(key.replace(' ', ''), []))
-        for other_key, rows in self._by_key.items():
-            short, long = sorted((key, other_key), key=len)
+        compact = key.replace(' ', '')
+        found = (self._by_key.get(compact, []) + self._on_site(rec) + self._by_acronym.get(compact, [])
+                 + self._by_head.get(_head(rec.get('name')), []))
+        for rows in self._by_key.values():
+            short, long = sorted((key, name_key(rows[0]['name'])), key=len)
             if short != long and len(short.split()) >= 2 and f' {short} ' in f' {long} ':
-                found += rows
+                found = found + rows
         state = _place(rec.get('state'))
         out, seen = [], set()
         for r in found:

@@ -85,7 +85,7 @@ class CollegeUploadExtract(Resource):
             for i, raw in enumerate(result['rows']):
                 rec = directory.record_from_row(raw, known)
                 match = listed.duplicate(rec)
-                repeat = seen.duplicate(rec)
+                repeat = seen.duplicate(rec, by_website=False)
                 seen.add({**rec, 'id': i})
                 problems = []
                 if cd.name_error(rec['name']):

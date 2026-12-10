@@ -200,7 +200,8 @@ def _check_directory(args, college_id=None, existing=None):
         for k in ('name', 'location_city', 'location_state', 'district'))
     if renamed:
         match = college_directory.load_directory().duplicate(
-            {'name': name, 'city': val('location_city'), 'state': state, 'district': district})
+            {'name': name, 'city': val('location_city'), 'state': state, 'district': district,
+             'website_url': val('website_url')})
         if match and match['id'] != college_id:
             return f"\"{match['name']}\" is already listed.", None, None
     return None, ownership, district

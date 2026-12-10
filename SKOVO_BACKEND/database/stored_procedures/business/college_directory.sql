@@ -23,7 +23,7 @@ END$$
 DROP PROCEDURE IF EXISTS `sp_college_keys`$$
 CREATE PROCEDURE `sp_college_keys`()
 BEGIN
-    SELECT `id`, `name`, `location_city`, `location_state`, `district`, `is_active`
+    SELECT `id`, `name`, `location_city`, `location_state`, `district`, `website_url`, `is_active`
       FROM `colleges`
      WHERE `deleted_at` IS NULL;
 END$$
