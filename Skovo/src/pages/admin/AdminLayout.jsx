@@ -14,7 +14,7 @@ import {
   LogOut, Menu, X, Shield, MailOpen, ScrollText,
   UserCheck, CalendarCheck, IndianRupee, CheckSquare, Sliders, ChevronRight, User, Brain, Database, AlertTriangle, Crown, ShoppingBag, Gauge, ShieldAlert,
   ClipboardList, FileText, BarChart2, Share2, MessageSquare, Ticket, Upload,
-  ClipboardCheck, MapPin, LifeBuoy, Layers, Flame, Trophy, Sparkles, Wallet, Building, Bell,
+  ClipboardCheck, MapPin, LifeBuoy, Layers, Flame, Trophy, Sparkles, Wallet, Building, Bell, Inbox,
 } from 'lucide-react';
 import AdminNotifBell from '../../components/admin/AdminNotifBell';
 
@@ -60,6 +60,7 @@ const NAV_FULL_GROUPS = [
       // college-subdomain nav, so a normal platform admin had no way to reach
       // it — which read as "there is no page to add colleges".
       { to: '/skovo-platform-panel-admin/colleges',       label: 'Colleges',      icon: GraduationCap },
+      { to: '/skovo-platform-panel-admin/college-requests', label: 'College Requests', icon: Inbox },
       { to: '/skovo-platform-panel-admin/opportunities',  label: 'Opportunities', icon: Briefcase },
       { to: '/skovo-platform-panel-admin/domains',        label: 'Domains',       icon: Tag },
       { to: '/skovo-platform-panel-admin/masters',        label: 'Masters',       icon: Database },
@@ -277,6 +278,7 @@ const ADMIN_PAGE_TITLES = {
   '/skovo-platform-panel-admin/courses':         'Courses',
   '/skovo-platform-panel-admin/communities':       'Communities',
   '/skovo-platform-panel-admin/college-reviews':   'College Reviews',
+  '/skovo-platform-panel-admin/college-requests':  'College Requests',
   '/skovo-platform-panel-admin/referrals':         'Referrals',
   '/skovo-platform-panel-admin/coupons':           'Coupons',
   '/skovo-platform-panel-admin/subscriptions':     'Subscriptions',

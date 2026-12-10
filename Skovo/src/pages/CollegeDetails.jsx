@@ -367,6 +367,24 @@ export default function CollegeDetails() {
   const [saveMsg, setSaveMsg] = useState('');
   const [saveQuota, setSaveQuota] = useState(null);
 
+  // "My college" — the one college this student has picked.
+  const [mine, setMine] = useState(false);
+  useEffect(() => {
+    api.get('/colleges/preferred')
+      .then(({ data }) => { if (data.bool) setMine(data.response.college?.id === id); })
+      .catch(() => {});
+  }, [id]);
+  const choose = async () => {
+    setSaveMsg('');
+    try {
+      const { data } = await api.put('/colleges/preferred', { college_id: mine ? null : id });
+      if (data.bool) setMine(data.response.college?.id === id);
+      else setSaveMsg(data.response?.message || 'Could not save your choice.');
+    } catch {
+      setSaveMsg('Could not save your choice.');
+    }
+  };
+
   const userId = (() => { try { return JSON.parse(atob((localStorage.getItem('access_token') || '').split('.')[1] || 'e30=')).sub; } catch { return null; } })();
 
   const loadReviews = useCallback(() => {
@@ -495,20 +513,32 @@ export default function CollegeDetails() {
 
       {/* Header card */}
       <Card className="p-6 mb-4">
-        <div className="flex items-start justify-between gap-4">
+        <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4">
           <div className="flex-1 min-w-0">
-            <Badge color={TYPE_COLOR[college.type] || 'slate'} size="xs">{college.type}</Badge>
+            <span className="inline-flex flex-wrap gap-1">
+              {college.ownership && college.ownership !== college.type && (
+                <Badge color={TYPE_COLOR[college.ownership] || 'slate'} size="xs">{college.ownership}</Badge>
+              )}
+              <Badge color={TYPE_COLOR[college.type] || 'slate'} size="xs">{college.type}</Badge>
+            </span>
             <h1 className="text-xl font-bold text-slate-900 mt-2 leading-tight">{college.name}</h1>
             <div className="flex items-center gap-1.5 text-sm text-slate-500 mt-1 flex-wrap">
-              <MapPin size={13} />
-              {[college.location_city, college.location_state].filter(Boolean).join(', ')}
+              <span className="inline-flex items-start gap-1.5">
+                <MapPin size={13} className="mt-1 shrink-0" />
+                <span>{[college.location_city,
+                  college.location_city?.toLowerCase().includes((college.district || '').toLowerCase()) ? null : college.district,
+                  college.location_state].filter(Boolean).join(', ')}</span>
+              </span>
               {college.established_year ? <span>· Est. {college.established_year}</span> : null}
             </div>
           </div>
-          <div className="flex items-center gap-2 shrink-0">
+          <div className="flex flex-wrap items-center gap-2 sm:justify-end sm:shrink-0">
             {college.logo_url && (
               <img src={college.logo_url} alt="" className="w-16 h-16 object-contain rounded-2xl border border-slate-100 hidden sm:block" />
             )}
+            <Button variant={mine ? 'primary' : 'secondary'} onClick={choose} aria-pressed={mine}>
+              {mine ? 'My college ✓' : 'Select college'}
+            </Button>
             <Button variant={saved ? 'secondary' : 'primary'} onClick={toggleSave} disabled={saving}>
               {saved ? <BookmarkCheck size={15} /> : <Bookmark size={15} />}
               {saved ? 'Saved' : 'Save'}
@@ -550,6 +580,37 @@ export default function CollegeDetails() {
         <Card className="p-6 mb-4">
           <h2 className="font-bold text-slate-900 mb-3">About</h2>
           <p className="text-sm text-slate-600 leading-relaxed">{college.about}</p>
+        </Card>
+      )}
+
+      {(college.admission_process || college.contact_info || college.accreditation || college.achievements?.length > 0) && (
+        <Card className="p-6 mb-4 space-y-4">
+          {college.admission_process && (
+            <div>
+              <h2 className="font-bold text-slate-900 mb-1">Admission process</h2>
+              <p className="text-sm text-slate-600 leading-relaxed break-words">{college.admission_process}</p>
+            </div>
+          )}
+          {college.accreditation && (
+            <div>
+              <h2 className="font-bold text-slate-900 mb-1">Accreditation</h2>
+              <p className="text-sm text-slate-600 break-words">{college.accreditation}</p>
+            </div>
+          )}
+          {college.achievements?.length > 0 && (
+            <div>
+              <h2 className="font-bold text-slate-900 mb-1">Highlights</h2>
+              <ul className="text-sm text-slate-600 list-disc pl-5">
+                {college.achievements.map((a) => <li key={a}>{a}</li>)}
+              </ul>
+            </div>
+          )}
+          {college.contact_info && (
+            <div>
+              <h2 className="font-bold text-slate-900 mb-1">Contact</h2>
+              <p className="text-sm text-slate-600 [overflow-wrap:anywhere]">{college.contact_info}</p>
+            </div>
+          )}
         </Card>
       )}
 

@@ -461,6 +461,8 @@ export const adminApi = {
   patch:  (endpoint, body)  => adminRequest(endpoint, { method: 'PATCH',  body: JSON.stringify(body) }),
   // Optional body: cancelling a booking sends where the refund goes and why.
   delete: (endpoint, body)  => adminRequest(endpoint, { method: 'DELETE', ...(body !== undefined && { body: JSON.stringify(body) }) }),
+  upload: (endpoint, formData, opts = {}) =>
+    xhrUpload(endpoint, formData, { ...opts, token: getAdminToken() }),
 };
 
 /**

@@ -2,10 +2,11 @@ import React, { useEffect, useState, useCallback, useRef } from 'react';
 import { z } from 'zod';
 import { adminApi as api } from '../../services/api';
 import { api as publicApi } from '../../services/api';
-import { GraduationCap, Pencil, Trash2, Plus, X, Eye, Globe, Copy, Check, ChevronDown, Type, MapPin, Hash, IndianRupee, AlignLeft, Link2, AlertCircle, Phone, Award, Users } from 'lucide-react';
+import { GraduationCap, Pencil, Trash2, Plus, X, FileUp, Eye, Globe, Copy, Check, ChevronDown, Type, MapPin, Hash, IndianRupee, AlignLeft, Link2, AlertCircle, Phone, Award, Users } from 'lucide-react';
 import { FormSelect, Button as KitButton } from '../../components/ui/index.jsx';
 import { Search as SearchIcon, MapPin as PinIcon } from 'lucide-react';
 import { useMasters } from '../../hooks/useMasters';
+import { useNavigate } from 'react-router-dom';
 import {
   Th, Td, ActionBtn, ConfirmModal,
   TableShell, LoadingRows, EmptyState, Pagination,
@@ -15,17 +16,13 @@ const collegeSchema = z.object({
   name:                    z.string().min(3, 'College name must be at least 3 characters'),
   type:                    z.string().min(1, 'College type is required'),
   location_state:          z.string().min(2, 'State is required'),
-  location_city:           z.string().min(2, 'City is required'),
-  accreditation:           z.string().min(2, 'Accreditation is required'),
-  annual_fees_min:         z.coerce.number().min(1, 'Minimum annual fees required'),
-  contact_info:            z.string().min(5, 'Contact info is required'),
-  entrance_exams_accepted: z.string().min(2, 'At least one entrance exam required'),
-  admission_process:       z.string().min(10, 'Admission process description required'),
-  about:                   z.string().min(20, 'About must be at least 20 characters'),
 });
+// Only the three above are required: an uploaded list or an approved request
+// rarely has every detail, and demanding them would make those colleges
+// impossible to edit at all.
 
 const TYPE_COLOR = { government: 'bg-blue-100 text-blue-700', private: 'bg-purple-100 text-purple-700', deemed: 'bg-amber-100 text-amber-700', autonomous: 'bg-emerald-100 text-emerald-700' };
-const EMPTY = { name: '', type: 'private', location_city: '', location_state: '', established_year: '', accreditation: '', naac_grade: '', nirf_ranking: '', annual_fees_min: '', annual_fees_max: '', hostel_fee: '', placement_rate: '', avg_package: '', highest_package: '', website_url: '', contact_info: '', admission_process: '', entrance_exams_accepted: '', facilities: '', top_recruiters: '', about: '', logo_url: '', banner_url: '', institution_subdomain: '', is_active: true };
+const EMPTY = { name: '', type: 'private', ownership: '', district: '', location_city: '', location_state: '', established_year: '', accreditation: '', naac_grade: '', nirf_ranking: '', annual_fees_min: '', annual_fees_max: '', hostel_fee: '', placement_rate: '', avg_package: '', highest_package: '', website_url: '', contact_info: '', admission_process: '', entrance_exams_accepted: '', facilities: '', top_recruiters: '', about: '', logo_url: '', banner_url: '', institution_subdomain: '', is_active: true };
 
 function Toast({ msg, ok }) {
   if (!msg) return null;
@@ -242,6 +239,19 @@ function EditModal({ title, onClose, onSave, form, setForm, saving, dropdowns })
               options={lists.active_status || []}
               clearable={false} />
           </div>
+          {/* Ownership — only a question when the type does not answer it. */}
+          {(form.type === 'deemed' || form.type === 'autonomous') && (
+            <div>
+              <Lbl icon={GraduationCap} text="Government or Private" />
+              <FormSelect value={form.ownership} onChange={v => sf('ownership', v)} icon={GraduationCap}
+                options={[{ value: 'private', label: 'Private' }, { value: 'government', label: 'Government' }]}
+                placeholder="Select" />
+            </div>
+          )}
+          <div>
+            <Lbl icon={MapPin} text="District" />
+            {iconInput(MapPin, 'district', 'text', 'e.g. Ranga Reddy')}
+          </div>
           {/* State */}
           <div>
             <Lbl icon={MapPin} text="State" req />
@@ -250,7 +260,7 @@ function EditModal({ title, onClose, onSave, form, setForm, saving, dropdowns })
           </div>
           {/* City */}
           <div>
-            <Lbl icon={MapPin} text="City" req />
+            <Lbl icon={MapPin} text="City" />
             {iconInput(MapPin, 'location_city', 'text', 'e.g. Mumbai')}
             <Err f="location_city" />
           </div>
@@ -261,7 +271,7 @@ function EditModal({ title, onClose, onSave, form, setForm, saving, dropdowns })
           </div>
           {/* Accreditation */}
           <div>
-            <Lbl icon={Award} text="Accreditation" req />
+            <Lbl icon={Award} text="Accreditation" />
             {iconInput(Award, 'accreditation', 'text', 'NAAC A++, NBA, NIRF…')}
             <Err f="accreditation" />
           </div>
@@ -277,7 +287,7 @@ function EditModal({ title, onClose, onSave, form, setForm, saving, dropdowns })
           </div>
           {/* Fees */}
           <div>
-            <Lbl icon={IndianRupee} text="Annual Fees Min (₹)" req />
+            <Lbl icon={IndianRupee} text="Annual Fees Min (₹)" />
             {iconInput(IndianRupee, 'annual_fees_min', 'number', 'e.g. 100000')}
             <Err f="annual_fees_min" />
           </div>
@@ -304,7 +314,7 @@ function EditModal({ title, onClose, onSave, form, setForm, saving, dropdowns })
           </div>
           {/* Contact */}
           <div className="col-span-2">
-            <Lbl icon={Phone} text="Contact Info" req />
+            <Lbl icon={Phone} text="Contact Info" />
             {iconInput(Phone, 'contact_info', 'text', 'admissions@college.ac.in / +91-080-12345678')}
             <Err f="contact_info" />
           </div>
@@ -315,7 +325,7 @@ function EditModal({ title, onClose, onSave, form, setForm, saving, dropdowns })
           </div>
           {/* Entrance exams */}
           <div className="col-span-2">
-            <Lbl icon={Award} text="Entrance Exams Accepted" req note="(comma separated)" />
+            <Lbl icon={Award} text="Entrance Exams Accepted" note="(comma separated)" />
             <div className="relative">
               <Award size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none"/>
               <input value={form.entrance_exams_accepted} onChange={e => sf('entrance_exams_accepted', e.target.value)}
@@ -340,7 +350,7 @@ function EditModal({ title, onClose, onSave, form, setForm, saving, dropdowns })
           </div>
           {/* Admission Process */}
           <div className="col-span-2">
-            <Lbl icon={AlignLeft} text="Admission Process" req />
+            <Lbl icon={AlignLeft} text="Admission Process" />
             <div className="relative">
               <AlignLeft size={14} className="absolute left-3 top-3 text-slate-400 pointer-events-none"/>
               <textarea rows={3} value={form.admission_process} onChange={e => sf('admission_process', e.target.value)}
@@ -351,7 +361,7 @@ function EditModal({ title, onClose, onSave, form, setForm, saving, dropdowns })
           </div>
           {/* About */}
           <div className="col-span-2">
-            <Lbl icon={AlignLeft} text="About College" req />
+            <Lbl icon={AlignLeft} text="About College" />
             <div className="relative">
               <AlignLeft size={14} className="absolute left-3 top-3 text-slate-400 pointer-events-none"/>
               <textarea rows={4} value={form.about} onChange={e => sf('about', e.target.value)}
@@ -399,6 +409,7 @@ function EditModal({ title, onClose, onSave, form, setForm, saving, dropdowns })
 }
 
 export default function AdminColleges() {
+  const navigate = useNavigate();
   const [dropdowns, setDropdowns] = useState({ college_type: [] });
   const [colleges, setColleges] = useState([]);
   const [loading, setLoading]  = useState(true);
@@ -416,10 +427,12 @@ export default function AdminColleges() {
   const showToast = (msg, ok = true) => { setToast({ msg, ok }); setTimeout(() => setToast(null), 3000); };
   // Search rides in a ref so load() keeps its (page, perPage) signature.
   const qRef = useRef('');
+  const ownRef = useRef('');
+  const [ownership, setOwnership] = useState('');
   const [query, setQuery] = useState('');
   const load = useCallback((p = 1, pp = 15) => {
     setLoading(true);
-    api.get('/skovo-platform-panel-admin/colleges', { page: p, per_page: pp, ...(qRef.current && { search: qRef.current }) })
+    api.get('/skovo-platform-panel-admin/colleges', { page: p, per_page: pp, ...(qRef.current && { search: qRef.current }), ...(ownRef.current && { ownership: ownRef.current }) })
       .then(({ data }) => {
         if (data.bool) {
           setColleges(data.response.colleges);
@@ -440,7 +453,7 @@ export default function AdminColleges() {
   const openCreate = () => { setForm(EMPTY); setModal('create'); };
   const openEdit = (c) => {
     setViewCollege(null);
-    setForm({ name: c.name||'', type: c.type||'private', location_city: c.location_city||'', location_state: c.location_state||'', established_year: c.established_year||'', accreditation: c.accreditation||'', naac_grade: c.naac_grade||'', nirf_ranking: c.nirf_ranking||'', annual_fees_min: c.annual_fees_min||'', annual_fees_max: c.annual_fees_max||'', hostel_fee: c.hostel_fee||'', placement_rate: c.placement_rate||'', avg_package: c.avg_package||'', highest_package: c.highest_package||'', website_url: c.website_url||'', contact_info: c.contact_info||'', admission_process: c.admission_process||'', entrance_exams_accepted: Array.isArray(c.entrance_exams_accepted)?c.entrance_exams_accepted.join(', '):'', facilities: Array.isArray(c.facilities)?c.facilities.join(', '):'', top_recruiters: Array.isArray(c.top_recruiters)?c.top_recruiters.join(', '):'', about: c.about||'', logo_url: c.logo_url||'', banner_url: c.banner_url||'', institution_subdomain: c.institution_subdomain||'', is_active: c.is_active !== false });
+    setForm({ name: c.name||'', type: c.type||'private', ownership: c.ownership||'', district: c.district||'', location_city: c.location_city||'', location_state: c.location_state||'', established_year: c.established_year||'', accreditation: c.accreditation||'', naac_grade: c.naac_grade||'', nirf_ranking: c.nirf_ranking||'', annual_fees_min: c.annual_fees_min||'', annual_fees_max: c.annual_fees_max||'', hostel_fee: c.hostel_fee||'', placement_rate: c.placement_rate||'', avg_package: c.avg_package||'', highest_package: c.highest_package||'', website_url: c.website_url||'', contact_info: c.contact_info||'', admission_process: c.admission_process||'', entrance_exams_accepted: Array.isArray(c.entrance_exams_accepted)?c.entrance_exams_accepted.join(', '):'', facilities: Array.isArray(c.facilities)?c.facilities.join(', '):'', top_recruiters: Array.isArray(c.top_recruiters)?c.top_recruiters.join(', '):'', about: c.about||'', logo_url: c.logo_url||'', banner_url: c.banner_url||'', institution_subdomain: c.institution_subdomain||'', is_active: c.is_active !== false });
     setModal(c);
   };
 
@@ -463,74 +476,6 @@ export default function AdminColleges() {
     } catch { showToast('Error', false); }
   };
 
-  // If institution already has a college, show profile view instead of add-new list
-  const myCollege = colleges.length === 1 ? colleges[0] : null;
-
-  if (!loading && myCollege) {
-    return (
-      <div className="p-4 sm:p-6">
-        <Toast msg={toast?.msg} ok={toast?.ok} />
-        {modal && <EditModal title="Edit College Profile" onClose={() => setModal(null)} onSave={save} form={form} setForm={setForm} saving={saving} dropdowns={dropdowns} />}
-
-        <div className="mb-6">
-          <h1 className="text-2xl font-black text-slate-900">College Profile</h1>
-          <p className="text-sm text-slate-500 mt-1">Your institution's college details</p>
-        </div>
-
-        <div className="bg-white rounded-2xl border border-slate-200 overflow-hidden">
-          {/* Header */}
-          <div className="flex items-center justify-between px-6 py-5 border-b border-slate-100">
-            <div className="flex items-center gap-4">
-              <div className="w-12 h-12 rounded-xl bg-slate-100 flex items-center justify-center">
-                <GraduationCap size={22} className="text-slate-500" />
-              </div>
-              <div>
-                <h2 className="text-lg font-bold text-slate-900">{myCollege.name}</h2>
-                <span className={`text-xs font-semibold px-2.5 py-1 rounded-lg ${TYPE_COLOR[myCollege.type] || ''}`}>{myCollege.type}</span>
-              </div>
-            </div>
-            <button onClick={() => openEdit(myCollege)} className="flex items-center gap-2 px-4 py-2.5 bg-blue-600 text-white text-sm font-semibold rounded-xl hover:bg-blue-700">
-              <Pencil size={14}/> Edit Profile
-            </button>
-          </div>
-
-          {/* Details grid */}
-          <div className="p-6 grid grid-cols-2 gap-4">
-            {[
-              ['Location', [myCollege.location_city, myCollege.location_state].filter(Boolean).join(', ') || '—'],
-              ['NIRF Ranking', myCollege.nirf_ranking ? `#${myCollege.nirf_ranking}` : '—'],
-              ['NAAC Grade', myCollege.naac_grade || '—'],
-              ['Placement Rate', myCollege.placement_rate ? `${myCollege.placement_rate}%` : '—'],
-              ['Avg Package', myCollege.avg_package ? `₹${myCollege.avg_package}L` : '—'],
-              ['Highest Package', myCollege.highest_package ? `₹${myCollege.highest_package}L` : '—'],
-              ['Annual Fees (Min)', myCollege.annual_fees_min ? `₹${(myCollege.annual_fees_min/100000).toFixed(1)}L` : '—'],
-              ['Annual Fees (Max)', myCollege.annual_fees_max ? `₹${(myCollege.annual_fees_max/100000).toFixed(1)}L` : '—'],
-            ].map(([label, val]) => (
-              <div key={label} className="bg-slate-50 rounded-xl p-3">
-                <p className="text-xs text-slate-400 mb-0.5">{label}</p>
-                <p className="text-sm font-semibold text-slate-700">{val}</p>
-              </div>
-            ))}
-            {myCollege.website_url && (
-              <div className="col-span-2 bg-slate-50 rounded-xl p-3">
-                <p className="text-xs text-slate-400 mb-0.5">Website</p>
-                <a href={myCollege.website_url} target="_blank" rel="noreferrer" className="text-sm font-semibold text-blue-600 hover:underline flex items-center gap-1.5">
-                  <Globe size={13}/>{myCollege.website_url}
-                </a>
-              </div>
-            )}
-            {myCollege.institution_subdomain && (
-              <div className="col-span-2 bg-blue-50 border border-blue-100 rounded-xl p-3">
-                <p className="text-xs text-blue-500 mb-0.5">Admin Portal Subdomain</p>
-                <p className="text-sm font-bold text-blue-700">{myCollege.institution_subdomain}.skovo.in</p>
-              </div>
-            )}
-          </div>
-        </div>
-      </div>
-    );
-  }
-
   return (
     <div className="p-4 sm:p-6">
       <Toast msg={toast?.msg} ok={toast?.ok} />
@@ -543,7 +488,10 @@ export default function AdminColleges() {
           <h1 className="text-2xl font-black text-slate-900">Colleges</h1>
           <p className="text-sm text-slate-500 mt-0.5"><span className="font-semibold text-slate-700">{total}</span> college listings students can browse</p>
         </div>
-        <KitButton onClick={openCreate} className="w-full sm:w-auto"><Plus size={16} /> Add college</KitButton>
+        <div className="flex flex-col sm:flex-row gap-2 w-full sm:w-auto">
+          <KitButton variant="secondary" onClick={() => navigate('/skovo-platform-panel-admin/colleges/upload')}><FileUp size={16} /> Upload PDF</KitButton>
+          <KitButton onClick={openCreate}><Plus size={16} /> Add college</KitButton>
+        </div>
       </div>
 
       <div className="relative mb-4">
@@ -555,6 +503,17 @@ export default function AdminColleges() {
                  window.__collegeSearchT = setTimeout(() => { qRef.current = e.target.value.trim(); setPage(1); load(1, perPage); }, 400);
                }}
                className="w-full min-h-11 pl-10 pr-4 border border-slate-200 rounded-xl text-sm bg-white focus:outline-none focus:ring-2 focus:ring-blue-500" />
+      </div>
+
+      <div className="flex gap-2 flex-wrap mb-4" role="group" aria-label="College category">
+        {[['', 'All'], ['government', 'Government'], ['private', 'Private']].map(([value, label]) => (
+          <button key={label} type="button" aria-pressed={ownership === value}
+            onClick={() => { ownRef.current = value; setOwnership(value); setPage(1); load(1, perPage); }}
+            className={`px-4 min-h-11 rounded-xl text-sm font-semibold border ${ownership === value
+              ? 'bg-blue-600 text-white border-blue-600' : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-50'}`}>
+            {label}
+          </button>
+        ))}
       </div>
 
       {/* Phones and tablets: cards, two across from md. */}

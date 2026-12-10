@@ -455,7 +455,7 @@ export default function OnboardingModal({
   useEffect(() => {
     if (!stateName) return undefined;
     let alive = true;
-    api.get('/colleges/', { state: stateName, per_page: 100 })
+    api.get('/colleges/', { state: stateName, per_page: 100, show_all: 1 })
       .then(({ data }) => {
         if (!alive) return;
         setPlaceOptions((data?.response?.colleges || []).map(c => ({

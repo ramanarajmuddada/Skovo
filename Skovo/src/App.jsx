@@ -96,6 +96,8 @@ const AdminUsers          = /* @__PURE__ */ lazy(() => import('./pages/admin/Adm
 const AdminStudentDetail  = /* @__PURE__ */ lazy(() => import('./pages/admin/AdminStudentDetail'));
 const AdminCohorts        = /* @__PURE__ */ lazy(() => import('./pages/admin/AdminCohorts'));
 const AdminColleges       = /* @__PURE__ */ lazy(() => import('./pages/admin/AdminColleges'));
+const AdminCollegeUpload  = /* @__PURE__ */ lazy(() => import('./pages/admin/AdminCollegeUpload'));
+const AdminCollegeRequests = /* @__PURE__ */ lazy(() => import('./pages/admin/AdminCollegeRequests'));
 const AdminOpportunities  = /* @__PURE__ */ lazy(() => import('./pages/admin/AdminOpportunities'));
 const AdminAchievers      = /* @__PURE__ */ lazy(() => import('./pages/admin/AdminAchievers'));
 const AdminAchieverLifecycle = /* @__PURE__ */ lazy(() => import('./pages/admin/AdminAchieverLifecycle'));
@@ -474,6 +476,8 @@ function App() {
             <Route path="users/:id"        element={<AdminStudentDetail />} />
             <Route path="cohorts"          element={<AdminCohorts />} />
             <Route path="colleges"         element={<AdminColleges />} />
+            <Route path="colleges/upload"  element={<AdminCollegeUpload />} />
+            <Route path="college-requests" element={<AdminCollegeRequests />} />
             <Route path="opportunities"    element={<AdminOpportunities />} />
             <Route path="achievers"        element={<AdminAchievers />} />
             <Route path="achiever-guidelines" element={<AdminAchieverGuidelines />} />

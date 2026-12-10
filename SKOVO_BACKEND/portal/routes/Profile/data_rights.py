@@ -22,6 +22,7 @@ from . import ns, logger
 
 EXPORT = [
     ('profile', "SELECT * FROM user_profiles WHERE user_id = :u"),
+    ('college_requests', "SELECT name, city, district, state, notes, status, admin_note, created_at FROM college_requests WHERE user_id = :u"),
     ('stages', "SELECT * FROM student_stages WHERE user_id = :u"),
     ('readiness', "SELECT score, level, base_points, decay_points FROM readiness_scores WHERE user_id = :u"),
     ('points_history', "SELECT event_type, points, occurred_at FROM score_events WHERE user_id = :u ORDER BY seq"),
@@ -105,6 +106,8 @@ def delete_account(user_id, requested_by='student', forfeit_wallet=False):
     db.session.execute(text("UPDATE group_memberships SET status = 'left' WHERE user_id = :u AND role <> 'owner'"),
                        {'u': user_id})
     db.session.execute(text("DELETE FROM follows WHERE follower_id = :u OR followee_id = :u"), {'u': user_id})
+    # Their requests carry free text they wrote; an approved college stays listed.
+    db.session.execute(text("DELETE FROM college_requests WHERE user_id = :u"), {'u': user_id})
     return True, 'Your account has been deleted.'
 
 

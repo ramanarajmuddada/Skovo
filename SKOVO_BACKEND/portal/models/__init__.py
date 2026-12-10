@@ -47,6 +47,7 @@ def init_app(app):
         # ── Colleges ─────────────────────────────────────────────────────────
         from .colleges import Colleges
         from .college_courses import CollegeCourses
+        from .college_requests import CollegeRequests
         from .college_placement_insights import CollegePlacementInsights
 
         # ── Opportunities ────────────────────────────────────────────────────

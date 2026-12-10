@@ -2,9 +2,10 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { api, invalidateGetCache } from '../services/api';
 import { useMasters } from '../hooks/useMasters';
-import { GraduationCap, Info, CheckCircle2, Eye, Bookmark, BookmarkCheck } from 'lucide-react';
+import { GraduationCap, Info, CheckCircle2, Eye, Bookmark, BookmarkCheck, Plus, Check, CircleCheckBig } from 'lucide-react';
 import { Th, Td, LoadingRows, EmptyState, Pagination, StatusBadge, ActionBtn, ResponsiveTable, RowCard, LoadError } from '../components/ui/TableComponents';
-import { PageHeader, SearchBar, StudentPage } from '../components/ui/index.jsx';
+import { PageHeader, SearchBar, StudentPage, Button, FormSelect } from '../components/ui/index.jsx';
+import { AddCollegeModal, MyCollegeRequests } from '../components/colleges/AddCollege';
 import CollegeTabs from '../components/colleges/CollegeTabs';
 import PathNudge from '../components/profile/PathNudge';
 import ProUpgradeBanner, { TakeProLink } from '../components/ProUpgradeBanner.jsx';
@@ -25,6 +26,23 @@ const LIST_TTL = 60000;
 // Long enough that a normal typist sends one request for a word rather than
 // one per letter, short enough that the list still feels live.
 const SEARCH_DEBOUNCE_MS = 400;
+
+const placeOf = (c) => {
+  const parts = [c.location_city, c.district, c.location_state].filter(Boolean);
+  // "Gandipet, Hyderabad" already names the district.
+  return parts.filter((p, i) => i === 0 || !parts[0].toLowerCase().includes(p.toLowerCase())).join(', ');
+};
+
+/* Government or Private, plus Deemed / Autonomous where that says more. */
+const Category = ({ college }) => {
+  const own = college.ownership || college.type;
+  return (
+    <span className="inline-flex flex-wrap items-center gap-1">
+      <StatusBadge status={own || 'active'} label={own || '—'} />
+      {college.type && college.type !== own && <StatusBadge status={college.type} label={college.type} />}
+    </span>
+  );
+};
 
 export default function Colleges() {
   const { lists } = useMasters(['college_type']);
@@ -69,6 +87,37 @@ export default function Colleges() {
       .then(({ data }) => { if (data.bool) applySaved(data.response); })
       .catch(() => {});
   }, []);
+
+  // ── My college, districts and missing colleges ─────────────────────────
+  const [preferred,  setPreferred]  = useState(null);
+  const [districts,  setDistricts]  = useState([]);
+  const [district,   setDistrict]   = useState('');
+  const [requests,   setRequests]   = useState([]);
+  const [adding,     setAdding]     = useState(false);
+  const [notice,     setNotice]     = useState('');
+
+  useEffect(() => {
+    api.get('/colleges/preferred')
+      .then(({ data }) => { if (data.bool) setPreferred(data.response.college); })
+      .catch(() => {});
+    api.get('/colleges/districts')
+      .then(({ data }) => { if (data.bool) setDistricts(data.response.districts || []); })
+      .catch(() => {});
+    api.get('/colleges/requests')
+      .then(({ data }) => { if (data.bool) setRequests(data.response.requests || []); })
+      .catch(() => {});
+  }, []);
+
+  const choose = async (collegeId, e) => {
+    e?.stopPropagation?.();
+    try {
+      const { data } = await api.put('/colleges/preferred', { college_id: collegeId });
+      if (data.bool) setPreferred(data.response.college);
+      else setSaveMsg(data.response?.message || 'Could not save your choice.');
+    } catch {
+      setSaveMsg('Could not save your choice. Check your connection and try again.');
+    }
+  };
 
   // Free plan keeps 3 — the server enforces it, we just surface the reason.
   const toggleSave = async (c, e) => {
@@ -149,9 +198,10 @@ export default function Colleges() {
     const p = { page, per_page: perPage };
     if (type !== 'all') p.type = type;
     if (query) p.search = query;
+    if (district) p.district = district;
     if (showAll) p.show_all = 1;
     return p;
-  }, [page, perPage, type, query, showAll]);
+  }, [page, perPage, type, query, district, showAll]);
 
   // `loading` is derived, not stored: it is true exactly while the rows on
   // screen belong to a different query than the one being asked for. Setting it
@@ -206,7 +256,44 @@ export default function Colleges() {
 
   return (
     <StudentPage className="space-y-5 sm:space-y-6">
-      <PageHeader title="Colleges" subtitle={headerSub} />
+      <PageHeader title="Colleges" subtitle={headerSub}
+        action={<Button variant="secondary" onClick={() => setAdding(true)}><Plus size={16} /> Add College</Button>} />
+
+      <AddCollegeModal
+        open={adding}
+        onClose={() => setAdding(false)}
+        defaultName={query}
+        onPickExisting={(c) => { setAdding(false); navigate(`/colleges/${c.id}`); }}
+        onSubmitted={(r) => {
+          setAdding(false);
+          setRequests((prev) => [r, ...prev]);
+          setNotice(`"${r.name}" was sent for approval. It stays Pending until an admin reviews it.`);
+        }}
+      />
+
+      {notice && (
+        <div role="status" className="flex items-start gap-3 bg-emerald-50 border border-emerald-200 text-emerald-800 rounded-xl px-4 py-3 text-sm">
+          <CheckCircle2 size={16} className="mt-0.5 shrink-0 text-emerald-500" />
+          <p>{notice}</p>
+        </div>
+      )}
+
+      {preferred && (
+        <div className="flex flex-wrap items-center gap-3 rounded-2xl border border-slate-200 bg-white px-4 py-3">
+          <CircleCheckBig size={20} className="shrink-0" style={{ color: 'var(--accent)' }} />
+          <div className="min-w-0 flex-1">
+            <p className="text-xs font-semibold text-slate-500">My college</p>
+            <button type="button" onClick={() => navigate(`/colleges/${preferred.id}`)}
+              className="text-sm font-bold text-slate-900 text-left break-words hover:underline">
+              {preferred.name}
+            </button>
+          </div>
+          <button type="button" onClick={() => choose(null)}
+            className="min-h-11 px-3 text-xs font-semibold text-slate-500 hover:text-slate-800">
+            Remove
+          </button>
+        </div>
+      )}
 
       {/* Always rendered — Saved Colleges and the Predictor are reachable from
           here even for a student with no course preference, who sees no
@@ -264,7 +351,7 @@ export default function Colleges() {
           value={search}
           onChange={setSearch}
           onSubmit={handleSearch}
-          placeholder="Search colleges by name"
+          placeholder="Search colleges by name or city"
           className="max-w-xl"
         />
         <div className="flex gap-2 flex-wrap" role="group" aria-label="College type">
@@ -281,6 +368,18 @@ export default function Colleges() {
             );
           })}
         </div>
+        {districts.length > 1 && (
+          <div className="max-w-xs">
+            <FormSelect
+              label="District"
+              value={district}
+              onChange={(v) => { setDistrict(v); setPage(1); }}
+              options={districts.map((d) => ({ value: d.district, label: `${d.district} (${d.total})` }))}
+              placeholder="All districts"
+              clearable
+            />
+          </div>
+        )}
       </div>
 
       {!loading && loadError && (
@@ -299,8 +398,8 @@ export default function Colleges() {
                   key={c.id}
                   onClick={() => navigate(`/colleges/${c.id}`)}
                   title={c.name}
-                  subtitle={[c.location_city, c.location_state].filter(Boolean).join(', ') || undefined}
-                  badge={<StatusBadge status={c.type || 'active'} label={c.type || '—'} />}
+                  subtitle={placeOf(c) || undefined}
+                  badge={<StatusBadge status={c.ownership || c.type || 'active'} label={c.ownership || c.type || '—'} />}
                   action={
                     <span onClick={e => e.stopPropagation()}>
                       <ActionBtn
@@ -319,6 +418,17 @@ export default function Colleges() {
                       value: c.annual_fees_min
                         ? `₹${Number(c.annual_fees_min).toLocaleString('en-IN')}${c.annual_fees_max ? ` – ₹${Number(c.annual_fees_max).toLocaleString('en-IN')}` : ''}`
                         : '—',
+                    },
+                    {
+                      label: 'My college',
+                      value: (
+                        <button type="button" onClick={(e) => choose(preferred?.id === c.id ? null : c.id, e)}
+                          onKeyDown={(e) => e.stopPropagation()}
+                          aria-pressed={preferred?.id === c.id}
+                          className="inline-flex items-center gap-1 min-h-9 font-bold" style={{ color: 'var(--accent)' }}>
+                          {preferred?.id === c.id ? <><CircleCheckBig size={14} /> Selected</> : 'Select'}
+                        </button>
+                      ),
                     },
                   ]}
                 />
@@ -347,11 +457,11 @@ export default function Colleges() {
                         </div>
                         <div className="min-w-0">
                           <p className="font-semibold text-slate-900 max-w-xs line-clamp-2 leading-snug">{c.name}</p>
-                          <p className="text-xs text-slate-400 truncate">{[c.location_city, c.location_state].filter(Boolean).join(', ') || '—'}</p>
+                          <p className="text-xs text-slate-400 truncate">{placeOf(c) || '—'}</p>
                         </div>
                       </div>
                     </Td>
-                    <Td><StatusBadge status={c.type || 'active'} label={c.type || '—'} /></Td>
+                    <Td><Category college={c} /></Td>
                     <Td right><span className="text-slate-700 font-medium">{c.nirf_ranking ? `#${c.nirf_ranking}` : '—'}</span></Td>
                     <Td right><span className="text-emerald-700 font-medium">{c.avg_package ? `₹${c.avg_package}L` : '—'}</span></Td>
                     <Td right><span className="text-slate-600">{c.annual_fees_min
@@ -360,6 +470,12 @@ export default function Colleges() {
                     <Td right>
                       <div className="flex items-center justify-end gap-1" onClick={e => e.stopPropagation()}>
                         <ActionBtn icon={Eye} tooltip="View details" color="indigo" onClick={() => navigate(`/colleges/${c.id}`)} />
+                        <ActionBtn
+                          icon={preferred?.id === c.id ? CircleCheckBig : Check}
+                          tooltip={preferred?.id === c.id ? 'Your college' : 'Select as my college'}
+                          color={preferred?.id === c.id ? 'indigo' : 'default'}
+                          onClick={(e) => choose(c.id, e)}
+                        />
                         <ActionBtn
                           icon={savedIds.has(c.id) ? BookmarkCheck : Bookmark}
                           tooltip={savedIds.has(c.id) ? 'Remove from saved' : 'Save to compare'}
@@ -398,6 +514,18 @@ export default function Colleges() {
           perPage={perPage} onPage={setPage} onPerPage={pp => { setPerPage(pp); setPage(1); }} />
       </div>
       )}
+
+      {!loading && !loadError && (
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-2 text-sm text-slate-500">
+          <span>Can’t find your college?</span>
+          <button type="button" onClick={() => setAdding(true)} className="min-h-11 font-bold underline"
+            style={{ color: 'var(--accent)' }}>
+            Add College
+          </button>
+        </div>
+      )}
+
+      <MyCollegeRequests requests={requests} onOpen={(id) => navigate(`/colleges/${id}`)} />
     </StudentPage>
   );
 }

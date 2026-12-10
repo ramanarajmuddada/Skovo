@@ -1,11 +1,14 @@
 import json
 import math
 import re
+import uuid
 from portal.helpers.error_capture import capture_error
-from flask import jsonify
+from flask import jsonify, request
 from flask_restx import Resource, reqparse
 from flask_jwt_extended import jwt_required, get_jwt_identity
 from portal.helpers.sp import call_proc, call_proc_one
+from portal.helpers.helpers import serialize_datetime
+from portal.helpers import college_data, college_directory
 from portal.helpers import profile_cache
 from portal.models import db
 from . import ns, logger
@@ -25,6 +28,7 @@ predict_parser.add_argument('state',    type=str, location='json', required=Fals
 list_parser = reqparse.RequestParser()
 list_parser.add_argument('search',   type=str,  location='args', required=False)
 list_parser.add_argument('type',     type=str,  location='args', required=False, help='government|private|deemed|autonomous')
+list_parser.add_argument('district', type=str,  location='args', required=False)
 list_parser.add_argument('state',    type=str,  location='args', required=False)
 list_parser.add_argument('show_all', type=int,  location='args', default=0, help='1 = skip personalised filter')
 list_parser.add_argument('page',     type=int,  location='args', default=1)
@@ -162,7 +166,8 @@ def _build_student_context(profile):
     if level in _COLLEGE_LEVELS:
         degree = profile.get('degree_type', '')
         branch = profile.get('branch', '')
-        hint = f"Showing colleges offering {degree}" + (f" ({branch})" if branch else "") + ". Browse All to see every college."
+        hint = (f"Showing colleges offering {degree}" + (f" ({branch})" if branch else "")
+                + ", and colleges whose courses are not listed yet. Browse All to see every college.")
         return {
             'level': level,
             'banner': hint,
@@ -184,8 +189,10 @@ def _college_summary(c, courses):
         'id': c['id'],
         'name': c.get('name'),
         'type': c.get('type'),
+        'ownership': c.get('ownership'),
         'location_city': c.get('location_city'),
         'location_state': c.get('location_state'),
+        'district': c.get('district'),
         'nirf_ranking': c.get('nirf_ranking'),
         'naac_grade': c.get('naac_grade'),
         'annual_fees_min': c.get('annual_fees_min'),
@@ -364,6 +371,7 @@ class CollegeList(Resource):
                 (args.get('type') or ''),
                 _like_arg(args.get('state')),
                 degree_csv,
+                (args.get('district') or ''),
                 per_page,
                 (page - 1) * per_page,
             )
@@ -542,6 +550,8 @@ class CollegeDetail(Resource):
                     'id': c['id'],
                     'name': c.get('name'),
                     'type': c.get('type'),
+                    'ownership': c.get('ownership'),
+                    'district': c.get('district'),
                     'location_city': c.get('location_city'),
                     'location_state': c.get('location_state'),
                     'nirf_ranking': c.get('nirf_ranking'),
@@ -556,6 +566,8 @@ class CollegeDetail(Resource):
                     'banner_url': c.get('banner_url'),
                     'about': c.get('about'),
                     'accreditation': c.get('accreditation'),
+                    'contact_info': c.get('contact_info'),
+                    'admission_process': c.get('admission_process'),
                     'established_year': c.get('established_year'),
                     'total_students': c.get('total_students'),
                     'facilities': _as_list(c.get('facilities')),
@@ -584,6 +596,161 @@ class CollegeDetail(Resource):
             logger.error(f"Error in GET /colleges/{college_id}: {e}")
             error_id = capture_error(e)
             return jsonify(response={'message': 'Internal Server Error', 'error_id': error_id}, status=500, bool=False)
+
+
+# ══════════════════════════════════════════════════════════════════════════
+# The directory: districts, the student's preferred college, missing colleges
+# ══════════════════════════════════════════════════════════════════════════
+
+# Waiting for an admin at once, per student. Enough for a real student; not
+# enough to flood the queue.
+MAX_PENDING_REQUESTS = 5
+
+
+def _fail(message, status=400, **extra):
+    return jsonify(response={'message': message, **extra}, status=status, bool=False)
+
+
+def _crash(where, e):
+    db.session.rollback()
+    logger.error(f"Error in {where}: {e}")
+    error_id = capture_error(e)
+    return _fail('Internal Server Error', 500, error_id=error_id)
+
+
+def _preferred(user_id):
+    return call_proc_one('sp_preferred_college_get', user_id)
+
+
+def _request_dict(r):
+    return {
+        'id': r.get('id'), 'name': r.get('name'), 'ownership': r.get('ownership'),
+        'city': r.get('city'), 'district': r.get('district'), 'state': r.get('state'),
+        'status': r.get('status'), 'admin_note': r.get('admin_note'),
+        'college_id': r.get('college_id') if r.get('college_name') else None,
+        'college_name': r.get('college_name'),
+        'created_at': serialize_datetime(r.get('created_at')),
+    }
+
+
+@ns.route('/districts')
+class CollegeDistricts(Resource):
+    @ns.doc(description='Districts that have colleges listed, for the district filter.')
+    @jwt_required()
+    def get(self):
+        try:
+            rows = call_proc('sp_college_districts') or []
+            return jsonify(response={'districts': [
+                {'state': r['state'], 'district': r['district'], 'total': int(r['total'])}
+                for r in rows]}, status=200, bool=True)
+        except Exception as e:
+            return _crash('GET /colleges/districts', e)
+
+
+@ns.route('/preferred')
+class PreferredCollege(Resource):
+    @ns.doc(description='The college this student picked.')
+    @jwt_required()
+    def get(self):
+        try:
+            return jsonify(response={'college': _preferred(get_jwt_identity())},
+                           status=200, bool=True)
+        except Exception as e:
+            return _crash('GET /colleges/preferred', e)
+
+    @ns.doc(description='Pick a college. JSON {"college_id": "..."}; null clears it.')
+    @jwt_required()
+    def put(self):
+        try:
+            user_id = get_jwt_identity()
+            college_id = (request.get_json(silent=True) or {}).get('college_id') or None
+            if college_id:
+                c = call_proc_one('sp_colleges_get', str(college_id))
+                if not c or c.get('deleted_at') or not c.get('is_active'):
+                    return _fail('College not found.', 404)
+            call_proc('sp_preferred_college_set', user_id, college_id, 0)
+            db.session.commit()
+            return jsonify(response={'college': _preferred(user_id)}, status=200, bool=True)
+        except Exception as e:
+            return _crash('PUT /colleges/preferred', e)
+
+
+@ns.route('/requests')
+class CollegeRequestsMine(Resource):
+    @ns.doc(description="The student's requests for colleges that are not listed.")
+    @jwt_required()
+    def get(self):
+        try:
+            rows = call_proc('sp_college_requests_for_user', get_jwt_identity()) or []
+            return jsonify(response={'requests': [_request_dict(r) for r in rows]},
+                           status=200, bool=True)
+        except Exception as e:
+            return _crash('GET /colleges/requests', e)
+
+    @ns.doc(description='Ask for a college to be added. An admin approves it.')
+    @jwt_required()
+    def post(self):
+        try:
+            user_id = get_jwt_identity()
+            body = request.get_json(silent=True) or {}
+            name = college_data.text(body.get('name'))
+            error = college_data.name_error(name)
+            if error:
+                return _fail(error, field='name')
+            ownership = str(body.get('ownership') or '').lower()
+            if ownership not in college_data.OWNERSHIPS:
+                return _fail('Choose Government or Private.', field='ownership')
+
+            known = college_directory.places()
+            state, district = college_directory.canonical_place(
+                known, college_data.text(body.get('state'), 100),
+                college_data.text(body.get('district'), 120))
+            entry = known.get(''.join(ch for ch in (state or '').lower() if ch.isalnum()))
+            if not entry:
+                return _fail('Choose your state.', field='state')
+            if entry[1] and district not in entry[1].values():
+                return _fail('Choose a district.', field='district')
+            website = college_data.text(body.get('website_url'), 300)
+            if website and not college_data.web_url(website):
+                return _fail('Enter the website as https://…, or leave it blank.',
+                             field='website_url')
+            rec = {'name': name, 'city': college_data.text(body.get('city'), 100),
+                   'district': district, 'state': state}
+
+            listed = college_directory.load_directory().duplicate(rec)
+            if listed:
+                if listed['is_active']:
+                    return _fail(f"{listed['name']} is already in the list.", 409,
+                                 college={'id': listed['id'], 'name': listed['name']})
+                return _fail('That college is on file but not open yet. Please check back later.', 409)
+
+            key = college_data.name_key(name)[:200]
+            pending = call_proc('sp_college_requests_by_status', 'pending') or []
+            mine = [r for r in pending if r['user_id'] == user_id]
+            same = lambda r: r['name_key'] == key and (r.get('state') or '') == state
+            if any(same(r) for r in mine):
+                return _fail('You have already asked for this college. It is waiting for approval.', 409)
+            if len(mine) >= MAX_PENDING_REQUESTS:
+                return _fail(f'You have {MAX_PENDING_REQUESTS} requests waiting. '
+                             'Please wait for a decision before adding more.', 429)
+
+            row = call_proc_one(
+                'sp_college_request_create', str(uuid.uuid4()), user_id, name, key, ownership,
+                rec['city'], district, state, college_data.web_url(website),
+                college_data.text(body.get('notes'), 500))
+            db.session.commit()
+
+            # One alert per college, not one per student asking for it.
+            if not any(same(r) for r in pending):
+                from portal.helpers.admin_notify import tell_admins
+                tell_admins('New college request',
+                            f'A student asked for "{name}" ({state}) to be added. '
+                            'Review it under College Requests.',
+                            reference_type='college_request', reference_id=row['id'])
+            return jsonify(response={'message': 'Sent for approval.', 'request': _request_dict(row)},
+                           status=201, bool=True)
+        except Exception as e:
+            return _crash('POST /colleges/requests', e)
 
 
 # ══════════════════════════════════════════════════════════════════════════

@@ -18,6 +18,10 @@ class Colleges(db.Model):
     type = db.Column(db.String(20))        # government | private | deemed | autonomous
     location_city = db.Column(db.String(100))
     location_state = db.Column(db.String(100))
+    district = db.Column(db.String(120))
+    # government | private. `type` also holds deemed / autonomous, which say
+    # nothing about who runs the college; this does.
+    ownership = db.Column(db.String(20))
 
     nirf_ranking = db.Column(db.Integer)
     naac_grade = db.Column(db.String(5))   # A++ | A+ | A | B++ | etc.

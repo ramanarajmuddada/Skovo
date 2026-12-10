@@ -44,6 +44,7 @@ CREATE PROCEDURE `sp_colleges_browse`(
     IN p_type       VARCHAR(20),
     IN p_state      VARCHAR(100),
     IN p_degree_csv TEXT,
+    IN p_district   VARCHAR(120),
     IN p_limit      INT,
     IN p_offset     INT
 )
@@ -56,8 +57,10 @@ BEGIN
         c.`id`,
         c.`name`,
         c.`type`,
+        c.`ownership`,
         c.`location_city`,
         c.`location_state`,
+        c.`district`,
         c.`nirf_ranking`,
         c.`naac_grade`,
         c.`annual_fees_min`,
@@ -69,13 +72,23 @@ BEGIN
     FROM `colleges` c
     WHERE c.`deleted_at` IS NULL
       AND c.`is_active` = 1
-      AND (p_type  IS NULL OR p_type  = '' OR c.`type` = p_type)
+      -- Government / Private are about who runs a college, so a deemed or
+      -- autonomous private college is under Private as well as its own chip.
+      AND (p_type  IS NULL OR p_type  = ''
+           OR (p_type IN ('government', 'private') AND COALESCE(c.`ownership`, c.`type`) = p_type)
+           OR (p_type NOT IN ('government', 'private') AND c.`type` = p_type))
+      AND (p_district IS NULL OR p_district = '' OR c.`district` = p_district)
       AND (p_state IS NULL OR p_state = '' OR c.`location_state` LIKE CONCAT('%', p_state, '%'))
       AND (p_search IS NULL OR p_search = ''
            OR c.`name`           LIKE CONCAT('%', p_search, '%')
            OR c.`location_city`  LIKE CONCAT('%', p_search, '%')
            OR c.`location_state` LIKE CONCAT('%', p_search, '%'))
-      AND (p_degree_csv IS NULL OR p_degree_csv = '' OR EXISTS (
+      -- A college with no courses on record is not hidden: "we do not know what
+      -- it offers" is not "it does not offer this", and an uploaded list has no
+      -- course rows at all.
+      AND (p_degree_csv IS NULL OR p_degree_csv = ''
+           OR NOT EXISTS (SELECT 1 FROM `college_courses` cc0 WHERE cc0.`college_id` = c.`id`)
+           OR EXISTS (
               SELECT 1 FROM `college_courses` cc
                WHERE cc.`college_id` = c.`id`
                  AND FIND_IN_SET(REGEXP_REPLACE(LOWER(cc.`degree_type`), '[^a-z]', ''),
@@ -94,13 +107,11 @@ BEGIN
     -- 20-row page, that is not measurable; revisit with the index if it ever is.
     --
     -- The tie-break is not cosmetic. Most colleges have no NIRF rank, so they
-    -- are one enormous tie, and a tie MySQL is free to break differently on
-    -- each call means page 2 can repeat or skip rows from page 1 — LIMIT/OFFSET
-    -- over an unstable sort. created_at DESC is what the old path effectively
-    -- produced (sp_colleges_list's ordering, preserved by Python's stable sort);
-    -- id is the final tie-break, because created_at can collide on bulk imports.
+    -- are one enormous tie: alphabetical, so a student can find their way down
+    -- it, with id last because two campuses can share a name and a tie MySQL is
+    -- free to break differently on each call repeats or skips rows across pages.
     ORDER BY (c.`nirf_ranking` IS NULL) ASC, c.`nirf_ranking` ASC,
-             c.`created_at` DESC, c.`id` ASC
+             c.`name` ASC, c.`id` ASC
     LIMIT p_limit OFFSET p_offset;
 END$$
 

@@ -75,7 +75,7 @@ def init_app():
         admin_cg_rank_data, admin_cg_content, admin_masters, admin_error_logs,
         admin_courses, admin_college_reviews, admin_referrals, admin_payouts,
         admin_communities, admin_subscriptions, admin_market, admin_score_rules,
-        admin_moderation, admin_import, admin_achiever_trust, admin_cities,
+        admin_moderation, admin_import, admin_college_directory, admin_achiever_trust, admin_cities,
         admin_support, admin_stages, admin_streaks, admin_leaderboard, admin_readiness_v21, admin_achiever_guidelines, admin_achiever_cohorts, admin_tasks_v1, admin_community_v1, admin_engagement, admin_wallet, admin_platform_v1, admin_site_faqs, admin_company,
         # Courses & Trades (Admin → Content). Dropped by the 078ad8c merge, so
         # every /course-catalogue route 404ed and the screen loaded empty.

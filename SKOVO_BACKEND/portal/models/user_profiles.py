@@ -41,6 +41,9 @@ class UserProfiles(db.Model):
 
     # ── UG / PG / Polytechnic ────────────────────────────────────────────────
     college_name   = db.Column(db.String(200))
+    # The college the student picked on the Colleges screen. `college_name`
+    # above is where they study now, which is not the same thing.
+    preferred_college_id = db.Column(db.CHAR(36), nullable=True)
     degree_category = db.Column(db.String(50))
     # e.g. Engineering | Medical | Pharmacy | Nursing | Science | Commerce |
     #      Arts | Law | Computer | Architecture | Design | Hotel_Management |

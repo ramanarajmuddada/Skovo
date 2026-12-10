@@ -11,6 +11,7 @@ from portal.models import db
 from portal.helpers.sp import call_proc, call_proc_one
 from . import ns, logger
 from portal.helpers.admin_auth import can, AREA_CONTENT
+from portal.helpers import college_data, college_directory
 
 
 def _int(v):
@@ -31,6 +32,7 @@ list_parser = reqparse.RequestParser()
 list_parser.add_argument('page', type=int, location='args', default=1)
 list_parser.add_argument('per_page', type=int, location='args', default=20)
 list_parser.add_argument('search', type=str, location='args', required=False)
+list_parser.add_argument('ownership', type=str, location='args', required=False)
 
 create_parser = reqparse.RequestParser()
 create_parser.add_argument('name', type=str, location='json', required=True)
@@ -38,6 +40,8 @@ create_parser.add_argument('institution_subdomain', type=str, location='json', r
 create_parser.add_argument('type', type=str, location='json', required=False)
 create_parser.add_argument('location_city', type=str, location='json', required=False)
 create_parser.add_argument('location_state', type=str, location='json', required=False)
+create_parser.add_argument('district', type=str, location='json', required=False)
+create_parser.add_argument('ownership', type=str, location='json', required=False)
 create_parser.add_argument('nirf_ranking', type=int, location='json', required=False)
 create_parser.add_argument('naac_grade', type=str, location='json', required=False)
 create_parser.add_argument('annual_fees_min', type=str,   location='json', required=False)
@@ -65,6 +69,8 @@ update_parser.add_argument('institution_subdomain',   type=str,   location='json
 update_parser.add_argument('type',                    type=str,   location='json', required=False)
 update_parser.add_argument('location_city',           type=str,   location='json', required=False)
 update_parser.add_argument('location_state',          type=str,   location='json', required=False)
+update_parser.add_argument('district',                type=str,   location='json', required=False)
+update_parser.add_argument('ownership',               type=str,   location='json', required=False)
 update_parser.add_argument('nirf_ranking',            type=str,   location='json', required=False)
 update_parser.add_argument('naac_grade',              type=str,   location='json', required=False)
 update_parser.add_argument('annual_fees_min',         type=str,   location='json', required=False)
@@ -105,6 +111,8 @@ def _college_dict(c):
         'id': c.get('id'), 'name': c.get('name'), 'type': c.get('type'),
         'institution_subdomain': c.get('institution_subdomain'),
         'location_city': c.get('location_city'), 'location_state': c.get('location_state'),
+        'district': c.get('district'), 'ownership': c.get('ownership'),
+        'achievements': _as_list(c.get('achievements')),
         'nirf_ranking': c.get('nirf_ranking'), 'naac_grade': c.get('naac_grade'),
         'annual_fees_min': c.get('annual_fees_min'), 'annual_fees_max': c.get('annual_fees_max'),
         'placement_rate': c.get('placement_rate'), 'avg_package': c.get('avg_package'),
@@ -171,6 +179,33 @@ def _college_sp_args(college_id, args, existing=None):
     ]
 
 
+def _check_directory(args, college_id=None, existing=None):
+    """Name and duplicate checks for the Add / Edit form. Returns
+    (error message or None, ownership, district)."""
+    existing = existing or {}
+
+    def val(key, column=None):
+        return args[key] if args.get(key) is not None else existing.get(column or key)
+
+    name = val('name')
+    error = college_data.name_error(name)
+    if error:
+        return error, None, None
+    state, district = college_directory.canonical_place(
+        college_directory.places(), val('location_state'), val('district'))
+    ownership = college_data.ownership_for(
+        (val('type') or '').lower(), (val('ownership') or '').lower())
+    renamed = college_id is None or any(
+        args.get(k) is not None and (args[k] or '') != (existing.get(k) or '')
+        for k in ('name', 'location_city', 'location_state', 'district'))
+    if renamed:
+        match = college_directory.load_directory().duplicate(
+            {'name': name, 'city': val('location_city'), 'state': state, 'district': district})
+        if match and match['id'] != college_id:
+            return f"\"{match['name']}\" is already listed.", None, None
+    return None, ownership, district
+
+
 @ns.route('/colleges')
 class AdminCollegeList(Resource):
     @ns.doc(description='Admin: paginated list of all colleges.')
@@ -189,6 +224,9 @@ class AdminCollegeList(Resource):
             if args.get('search'):
                 s = args['search'].lower()
                 rows = [c for c in rows if s in (c.get('name') or '').lower()]
+            if args.get('ownership'):
+                rows = [c for c in rows
+                        if (c.get('ownership') or c.get('type')) == args['ownership']]
 
             total = len(rows)
             per_page = args['per_page']
@@ -220,10 +258,16 @@ class AdminCollegeList(Resource):
             args = create_parser.parse_args()
             admin_id = get_jwt_identity()
 
+            error, ownership, district = _check_directory(args)
+            if error:
+                return jsonify(response={'message': error}, status=400, bool=False)
+
             # ── SP: sp_colleges_create ────────────────────────────────────────
             college_id = str(uuid.uuid4())
             sp_args = _college_sp_args(college_id, args) + [admin_id, admin_id, None]
-            college = call_proc_one('sp_colleges_create', *sp_args)
+            call_proc_one('sp_colleges_create', *sp_args)
+            call_proc('sp_college_set_directory', college_id, ownership, district)
+            college = call_proc_one('sp_colleges_get', college_id)
             db.session.commit()
 
             logger.info(f"Admin created college {college_id} (via sp_colleges_create)")
@@ -257,8 +301,14 @@ class AdminCollegeDetail(Resource):
             # reqparse fills omitted arguments with None, and this is a full
             # replace, so passing `args` straight through NULLs everything the
             # caller did not resend.
-            sp_args = _college_sp_args(college_id, supplied(args), existing) + [existing.get('created_by'), admin_id, None]
-            college = call_proc_one('sp_colleges_update', *sp_args)
+            sent = supplied(args)
+            error, ownership, district = _check_directory(sent, college_id, existing)
+            if error:
+                return jsonify(response={'message': error}, status=400, bool=False)
+            sp_args = _college_sp_args(college_id, sent, existing) + [existing.get('created_by'), admin_id, None]
+            call_proc_one('sp_colleges_update', *sp_args)
+            call_proc('sp_college_set_directory', college_id, ownership, district)
+            college = call_proc_one('sp_colleges_get', college_id)
             db.session.commit()
 
             logger.info(f"Admin updated college {college_id} (via sp_colleges_update)")
