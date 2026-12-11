@@ -16,7 +16,7 @@ Date: 2 Dec 2026. Built from the web app commit `0727a10`. Final release AAB reb
 |---|---|
 | Application ID, name, version | `com.skovoai.app`, SKOVO, 1.0.0 (1) |
 | Target / compile SDK | 36 (Android 16), min 24 (Android 7). Meets Google's 2026 target-level rule |
-| Permissions | INTERNET and CAMERA only (camera optional) |
+| Permissions | INTERNET only |
 | Native libraries | none, so Google's 16 KB page-size rule does not apply |
 | Backup | disabled, so sign-in tokens are not copied to cloud backup |
 | Signature | `CN=SKOVO`, SHA-256 `D8:6C:43:B0:...:85:8B:B8` |

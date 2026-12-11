@@ -43,4 +43,4 @@ turn off collection of required types except by not using the feature.
 - Payment details are entered with Cashfree (card, UPI, bank), and we store only the order result.
 - Third-party services: Cashfree Payments (payments, payouts), ZeptoMail by Zoho (email), Amazon Web Services Mumbai (hosting, storage).
 - The app has no analytics or crash-reporting SDK. If you add one later (Firebase, Sentry), update this form first.
-- Camera: requested only to take a photo the user chooses to upload.
+- Camera: no permission requested; the phone's camera app takes a photo the user chooses to upload.

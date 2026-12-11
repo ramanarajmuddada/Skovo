@@ -29,7 +29,7 @@ in line with India's Digital Personal Data Protection Act, 2023.
 | Payments | order reference, amount, status and wallet balance. Card, UPI and bank details are entered with our payment partner, not stored by us | paying users |
 | Technical | IP address, request details, error logs, device and app version | everyone |
 
-**Camera and files.** The app asks for camera permission only if you choose to take a photo for your profile or application. You can pick an existing file instead. We do not access your contacts, location, microphone or other apps.
+**Camera and files.** The app does not ask for camera permission. If you choose to take a photo to upload, your phone's camera app takes it. You can pick an existing file instead. We do not access your contacts, location, microphone or other apps.
 
 **Location.** We do not use your device location. State and city are details you choose.
 

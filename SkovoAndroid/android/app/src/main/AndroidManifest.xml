@@ -32,7 +32,6 @@
     <!-- Permissions -->
 
     <uses-permission android:name="android.permission.INTERNET" />
-    <!-- Taking the selfie / document photo for the application. Optional: choosing a file works without it. -->
-    <uses-permission android:name="android.permission.CAMERA" />
+    <!-- No CAMERA permission: photos are taken by the phone's camera app (UploadChromeClient). -->
     <uses-feature android:name="android.hardware.camera" android:required="false" />
 </manifest>

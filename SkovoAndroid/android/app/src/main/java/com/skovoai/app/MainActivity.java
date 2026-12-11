@@ -1,5 +1,7 @@
 package com.skovoai.app;
 
+import android.content.ContentValues;
+import android.content.Intent;
 import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.ColorFilter;
@@ -7,12 +9,24 @@ import android.graphics.Paint;
 import android.graphics.PixelFormat;
 import android.graphics.Rect;
 import android.graphics.drawable.Drawable;
+import android.net.Uri;
+import android.os.Build;
 import android.os.Bundle;
+import android.print.PrintAttributes;
+import android.print.PrintManager;
+import android.provider.MediaStore;
+import android.util.Base64;
 import android.view.View;
 import android.webkit.JavascriptInterface;
 import android.webkit.WebView;
+import android.webkit.WebViewClient;
+import android.widget.Toast;
 import androidx.annotation.NonNull;
+import androidx.core.content.FileProvider;
 import com.getcapacitor.BridgeActivity;
+import java.io.File;
+import java.io.FileOutputStream;
+import java.io.OutputStream;
 
 /**
  * On Android 15+ the app is drawn edge to edge. The page does not ask for
@@ -33,6 +47,104 @@ public class MainActivity extends BridgeActivity {
         View parent = (View) web.getParent();
         parent.setBackground(bands);
         web.addJavascriptInterface(new Bars(), "SkovoBars");
+        web.addJavascriptInterface(new Printing(), "SkovoPrint");
+        web.addJavascriptInterface(new Sharing(), "SkovoShare");
+        web.addJavascriptInterface(new Saving(), "SkovoFiles");
+        web.setWebChromeClient(new UploadChromeClient(getBridge()));
+    }
+
+    /** The page being printed; held so it survives until Android has read it. */
+    private WebView printPage;
+
+    /**
+     * A WebView has no print dialog and no second window, so mobile-bridge.js
+     * sends both here. Android's print screen offers "Save as PDF".
+     */
+    private class Printing {
+        /** window.print(): the screen the user is on. */
+        @JavascriptInterface
+        public void page() {
+            runOnUiThread(() -> print(getBridge().getWebView()));
+        }
+
+        /** An invoice or credit note the web app opens in a new window. */
+        @JavascriptInterface
+        public void document(String html) {
+            runOnUiThread(() -> {
+                printPage = new WebView(MainActivity.this);   // scripts stay off
+                printPage.setWebViewClient(new WebViewClient() {
+                    @Override
+                    public void onPageFinished(WebView view, String url) {
+                        print(view);
+                    }
+                });
+                printPage.loadDataWithBaseURL("https://skovoai.com/", html, "text/html", "utf-8", null);
+            });
+        }
+    }
+
+    private void print(WebView view) {
+        PrintManager manager = (PrintManager) getSystemService(PRINT_SERVICE);
+        manager.print("SKOVO", view.createPrintDocumentAdapter("SKOVO"), new PrintAttributes.Builder().build());
+    }
+
+    /** navigator.share, which a WebView does not have: Android's share sheet. */
+    private class Sharing {
+        @JavascriptInterface
+        public void text(String title, String text) {
+            runOnUiThread(() -> {
+                Intent send = new Intent(Intent.ACTION_SEND);
+                send.setType("text/plain");
+                send.putExtra(Intent.EXTRA_SUBJECT, title);
+                send.putExtra(Intent.EXTRA_TEXT, text);
+                startActivity(Intent.createChooser(send, title.isEmpty() ? null : title));
+            });
+        }
+    }
+
+    /**
+     * A file the page builds itself ("Download my data"). A WebView cannot
+     * download it, so mobile-bridge.js hands the bytes over. Android 10+ puts it
+     * in Downloads; older versions offer the share sheet, which needs no storage
+     * permission.
+     */
+    private class Saving {
+        @JavascriptInterface
+        public void save(String name, String type, String base64) {
+            try {
+                String safe = name.replaceAll("[^A-Za-z0-9._ -]", "_");
+                if (safe.isEmpty()) safe = "skovo-file";
+                String mime = type.isEmpty() ? "application/octet-stream" : type;
+                byte[] bytes = Base64.decode(base64, Base64.DEFAULT);
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                    ContentValues row = new ContentValues();
+                    row.put(MediaStore.Downloads.DISPLAY_NAME, safe);
+                    row.put(MediaStore.Downloads.MIME_TYPE, mime);
+                    Uri uri = getContentResolver().insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, row);
+                    try (OutputStream out = getContentResolver().openOutputStream(uri)) {
+                        out.write(bytes);
+                    }
+                    toast("Saved to Downloads: " + safe);
+                } else {
+                    File file = new File(getCacheDir(), safe);
+                    try (OutputStream out = new FileOutputStream(file)) {
+                        out.write(bytes);
+                    }
+                    Uri uri = FileProvider.getUriForFile(MainActivity.this, getPackageName() + ".fileprovider", file);
+                    Intent send = new Intent(Intent.ACTION_SEND);
+                    send.setType(mime);
+                    send.putExtra(Intent.EXTRA_STREAM, uri);
+                    send.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                    runOnUiThread(() -> startActivity(Intent.createChooser(send, null)));
+                }
+            } catch (Exception e) {
+                toast("Could not save the file.");
+            }
+        }
+    }
+
+    private void toast(String message) {
+        runOnUiThread(() -> Toast.makeText(this, message, Toast.LENGTH_LONG).show());
     }
 
     /** Called from mobile-bridge.js: setColors("#0f172a", "#ffffff"). */

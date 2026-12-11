@@ -17,7 +17,9 @@ if (!existsSync(path.join(WEB_APP, 'node_modules'))) {
 }
 
 console.log('Building the web app into', WWW);
-run('npx', ['vite', 'build', '--mode', 'web', '--outDir', `"${WWW}"`, '--emptyOutDir'], { cwd: WEB_APP });
+// vite.app.config.mjs = the web app's config + the app's own differences (no landing page).
+const config = path.join(ROOT, 'mobile', 'vite.app.config.mjs');
+run('npx', ['vite', 'build', '--config', `"${config}"`, '--mode', 'web', '--outDir', `"${WWW}"`, '--emptyOutDir'], { cwd: WEB_APP });
 
 // App-only behaviour (system bar colours) lives in a separate script, added to the
 // built page here so the web app's own files stay untouched.
