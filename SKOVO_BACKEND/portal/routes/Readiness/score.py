@@ -229,6 +229,28 @@ _METRIC_ROUTE = {
 }
 
 
+_VAULT_FOLDER_NAMES = {'id_proof': 'ID proof', 'marksheet': 'Marksheet',
+                       'certificate': 'Certificate', 'resume': 'Resume'}
+
+
+def _vault_action(user_id):
+    """(label, route) for the "fill the four vault folders" points.
+
+    Names the folders still empty, so the student knows what is missing.
+    Documents saved under "General" do not count towards a folder.
+    """
+    try:
+        from portal.helpers.score import VAULT_FOLDERS
+        docs = call_proc('sp_docvault_by_user', user_id, None) or []
+        have = {(d.get('category') or '').lower() for d in docs}
+        missing = [_VAULT_FOLDER_NAMES.get(f, f) for f in VAULT_FOLDERS if f not in have]
+    except Exception:
+        missing = []
+    if missing:
+        return f"Fill your document vault — still needed: {', '.join(missing)}", '/document-vault'
+    return 'Fill all 4 document-vault folders', '/document-vault'
+
+
 def _next_actions(user_id, nxt, limit=4):
     """The highest-value things this student can still do, biggest first.
 
@@ -257,6 +279,12 @@ def _next_actions(user_id, nxt, limit=4):
         guide = _ACTION_GUIDE.get(r.get('event_type'))
         if guide:
             label, route, gated = guide
+            if r.get('event_type') == 'profile_completed':
+                # These points are for the document vault, not the profile form
+                # (all four folders filled). "Complete your profile" sent
+                # students who had finished the form to a screen with nothing
+                # left to do, while the real gap sat in the vault.
+                label, route = _vault_action(user_id)
         elif r.get('metric_key') in _METRIC_ROUTE:
             # The admin already named it on the Score Engine, and that name is
             # written for students -- use it rather than inventing a second one.
