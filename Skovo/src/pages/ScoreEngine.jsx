@@ -423,6 +423,10 @@ function LegacyScoreEngine() {
               .map((b) => {
                 const ceiling = b.cap_value ? b.cap_value * b.points_each : null;
                 const pct = ceiling ? Math.min(100, Math.round((b.earned / ceiling) * 100)) : 0;
+                // Once/lifetime limits also count uses from earlier study stages,
+                // so a part-filled bar here can have nothing left to give.
+                const usedUp = ['once', 'lifetime'].includes(b.cap_type)
+                  && b.used_ever >= (b.cap_value || 1) && b.earned < (ceiling || b.points_each);
                 return (
                   <div key={b.event_type}>
                     <div className="flex items-center justify-between text-xs mb-1">
@@ -444,6 +448,9 @@ function LegacyScoreEngine() {
                       </div>
                     ) : (
                       <div className="h-1.5 rounded-full bg-slate-100" />
+                    )}
+                    {usedUp && (
+                      <p className="text-xs text-slate-400 mt-1">Limit used up, partly in an earlier study stage</p>
                     )}
                   </div>
                 );
@@ -475,14 +482,23 @@ function LegacyScoreEngine() {
           />
         ) : (
           <div className="divide-y divide-slate-100">
+            {events.some((e) => e.counted === false) && (
+              <p className="text-xs text-slate-500 pb-2">
+                Your score restarted when you changed your study stage. Greyed entries are from before and are not counted.
+              </p>
+            )}
             {events.map((e) => (
               <div key={e.id} className="flex items-start gap-3 py-2.5 min-h-11">
                 <History size={14} className="text-slate-300 shrink-0" />
-                <span className="flex-1 min-w-0 text-sm text-slate-700 break-words">{e.label}</span>
+                <span className={`flex-1 min-w-0 text-sm break-words ${e.counted === false ? 'text-slate-400' : 'text-slate-700'}`}>
+                  {e.label}
+                  {e.counted === false && <span className="block text-xs">Earlier study stage · not counted</span>}
+                </span>
                 <span className="text-xs text-slate-400 shrink-0">
                   {new Date(e.occurred_at).toLocaleDateString('en-IN', { dateStyle: 'medium' })}
                 </span>
-                <span className="text-sm font-bold shrink-0 flex items-center gap-0.5" style={{ color: 'var(--accent)' }}>
+                <span className={`text-sm font-bold shrink-0 flex items-center gap-0.5 ${e.counted === false ? 'text-slate-300 line-through' : ''}`}
+                  style={e.counted === false ? undefined : { color: 'var(--accent)' }}>
                   <TrendingUp size={12} /> {e.points}
                 </span>
               </div>

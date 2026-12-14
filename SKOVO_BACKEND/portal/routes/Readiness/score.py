@@ -38,6 +38,7 @@ class ScoreSummary(Resource):
             parts = call_proc('sp_score_breakdown', user_id) or []
             # ── SP: sp_score_pause_status ────────────────────────────────────
             pause = call_proc_one('sp_score_pause_status', user_id) or {}
+            paid_ever = used_ever(user_id)
             # last_event_at drives the client's "decay is coming" warning (§4.7).
             live = call_proc_one('sp_readiness_score_get', user_id) or {}
 
@@ -55,6 +56,8 @@ class ScoreSummary(Resource):
                     'cap_value': p.get('cap_value'),
                     'earned': float(p.get('earned') or 0),
                     'times': int(p.get('times') or 0),
+                    # Across every study stage: what a once/lifetime limit counts.
+                    'used_ever': paid_ever.get(p.get('event_type'), 0),
                 } for p in parts],
                 'pause': {
                     'max_tokens': pause.get('max_tokens'),
@@ -172,6 +175,10 @@ class ScoreEvents(Resource):
             per_page = min(100, max(1, int(request.args.get('per_page', 30) or 30)))
             # ── SP: sp_score_events_list ─────────────────────────────────────
             rows = call_proc('sp_score_events_list', user_id, per_page, (page - 1) * per_page) or []
+            # The score restarts with each study stage, the ledger does not. Say
+            # which entries are from before, or the history adds up to more
+            # than the score.
+            since = (call_proc_one('sp_stage_get_active', user_id) or {}).get('counts_from')
             return jsonify(response={
                 'events': [{
                     'id': e.get('id'),
@@ -179,6 +186,7 @@ class ScoreEvents(Resource):
                     'label': e.get('label'),
                     'points': e.get('points'),
                     'occurred_at': serialize_datetime(e.get('occurred_at')),
+                    'counted': not since or e.get('occurred_at') >= since,
                 } for e in rows],
                 'page': page,
             }, status=200, bool=True)

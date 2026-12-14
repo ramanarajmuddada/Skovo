@@ -83,6 +83,25 @@ def test_events_list_is_the_ledger(client, auth, user, award):
     assert any(e['event_type'] == 'community_join' for e in res['events'])
 
 
+def test_events_from_an_earlier_stage_are_marked_not_counted(client, auth, user, award, db):
+    def events():
+        return body(client.get(f'{BASE}/score/events', headers=auth(user)))['response']['events']
+
+    award(user, 'community_join', ref_id=str(uuid.uuid4()))
+    assert [e['counted'] for e in events()] == [True]      # no stage: all count
+
+    db.session.execute(text(
+        "INSERT INTO student_stages (id, user_id, stage_group, education_category, status, "
+        "started_at, counts_from) VALUES (:i, :u, 'ug', 'ug', 'active', NOW(), "
+        "UTC_TIMESTAMP() + INTERVAL 1 DAY)"), {'i': str(uuid.uuid4()), 'u': user})
+    db.session.commit()
+    try:
+        assert [e['counted'] for e in events()] == [False]
+    finally:
+        db.session.execute(text("DELETE FROM student_stages WHERE user_id = :u"), {'u': user})
+        db.session.commit()
+
+
 def test_events_pagination_clamps_hostile_input(client, auth, user):
     """page<1 and an oversized per_page must not reach the database as-is."""
     res = body(client.get(f'{BASE}/score/events?page=0&per_page=9999',
