@@ -228,6 +228,7 @@ _METRIC_ROUTE = {
     'referrals_completed':    ('/referrals', False),
     'reviews_written':        ('/bookings', False),
     'skills_added':           ('/profile', False),
+    'onboarding_done':        ('/profile', False),
     'goals_set':              ('/profile', False),
 }
 
@@ -310,6 +311,8 @@ def _next_actions(user_id, nxt, limit=4):
         if cap_type in ('once', 'lifetime'):
             times = max(times, paid_ever.get(r.get('event_type'), 0))
 
+        if cap_type == 'once' and cap_value is None:
+            cap_value = 1   # admin-built "once" rules leave the number empty
         if cap_type in ('once', 'per_item') and cap_value is not None:
             remaining_uses = max(0, int(cap_value) - times) if cap_type == 'once' else None
         elif cap_type == 'lifetime' and cap_value is not None:

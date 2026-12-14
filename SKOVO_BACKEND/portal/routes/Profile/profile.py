@@ -350,6 +350,10 @@ class MyProfile(Resource):
             if any(args.get(k) is not None for k in _STAGE_FIELDS) or clear & set(_STAGE_FIELDS):
                 from portal.helpers import stages
                 stage = stages.sync_from_profile(user_id)
+            # Rules about the profile itself ("Complete onboarding") pay on this
+            # save, not at the nightly sweep. After the stage sync, so the points
+            # land in the stage the student is now in.
+            score.evaluate(user_id)
             # Gender lives on users (sent: set or clear; not sent: keep).
             if args.get('gender') is not None:
                 from portal.helpers.gender import clean_gender
