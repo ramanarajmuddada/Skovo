@@ -18,8 +18,10 @@ const shown = (b) => b.points_each > 0 || b.earned > 0;
    subscription starts therefore described itself as repeatable -- the opposite
    of what it does. */
 function howItPays(a) {
+  if (a.cap_type === 'once') return `One-time reward \u00b7 ${a.points_available} points`;
   if (a.remaining_uses) {
-    return `${a.remaining_uses} left \u00b7 up to ${a.points_available} points`;
+    const times = a.remaining_uses === 1 ? 'time' : 'times';
+    return `Counts ${a.remaining_uses} more ${times} \u00b7 up to ${a.points_available} points`;
   }
   if (a.rule_test === 'becomes_active') return 'Once, when it starts';
   if (a.rule_test === 'reaches')        return `Once, at ${a.threshold}`;

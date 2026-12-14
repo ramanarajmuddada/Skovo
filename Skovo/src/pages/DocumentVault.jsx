@@ -19,7 +19,10 @@ const CAT_COLOR = {
 const fileKind = (t) => (t ? (String(t).split('/').pop().split(/[.+;]/)[0] || t).toUpperCase() : '—');
 const shortDate = (v) => (v ? new Date(v).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }) : '—');
 
-const EMPTY ={ name: '', file_url: '', file_type: '', category: 'general', tags: '' };
+// No folder pre-picked: with "General" filled in already, ID cards and marksheets
+// were saved there and never counted.
+const EMPTY ={ name: '', file_url: '', file_type: '', category: '', tags: '' };
+const SCORE_FOLDERS = ['id_proof', 'marksheet', 'certificate', 'resume'];
 
 const viewUrl = (d) => mediaUrl(d?.file_url);
 const downloadUrl = (d) =>
@@ -280,6 +283,7 @@ export default function DocumentVault() {
   const [uploadSeq, setUploadSeq] = useState(0);
   const formDialog = useDialogPanel({ onClose: () => setModal(false), open: modal });
   const [meta, setMeta] = useState(null);
+  const [filled, setFilled] = useState(null);
   const [toast, setToast] = useState('');
   const [toastType, setToastType] = useState('success');
 
@@ -318,6 +322,7 @@ export default function DocumentVault() {
       const { data } = await api.get(`/document-vault/${params}`);
       if (data.bool) {
         setDocs(data.response.documents || []);
+        setFilled(data.response.filled_folders || null);
         setMeta({
           is_pro: data.response.is_pro, used: data.response.used,
           limit: data.response.limit, remaining: data.response.remaining,
@@ -335,8 +340,8 @@ export default function DocumentVault() {
 
   useEffect(() => { load(); }, [filter]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const openAdd = () => {
-    setEditId(null); setEditOrig(null); setForm(EMPTY);
+  const openAdd = (category = '') => {
+    setEditId(null); setEditOrig(null); setForm({ ...EMPTY, category });
     setFormError(''); setErrs({}); setNeedsPro(false); setModal(true);
   };
 
@@ -454,7 +459,7 @@ export default function DocumentVault() {
         title="Document Vault"
         subtitle="Store the files you need for applications, in one place"
         action={
-          <Button type="button" onClick={openAdd} className="min-h-11">
+          <Button type="button" onClick={() => openAdd()} className="min-h-11">
             <Plus size={16} /> Add Document
           </Button>
         }
@@ -474,6 +479,31 @@ export default function DocumentVault() {
           extra="A public profile link is included with Skovo Pro."
         />
       ))}
+
+      {filled && (
+        <section className="bg-white border border-slate-200 rounded-2xl p-4 space-y-3" aria-label="Folders for your Readiness Score">
+          <h2 className="text-sm font-bold">
+            Readiness Score folders: {SCORE_FOLDERS.filter((f) => filled.includes(f)).length} of {SCORE_FOLDERS.length} filled
+          </h2>
+          <div className="flex gap-2 flex-wrap">
+            {SCORE_FOLDERS.map((f) => (filled.includes(f) ? (
+              <span key={f} className="inline-flex items-center gap-1.5 px-3 py-2 min-h-11 rounded-xl text-xs font-semibold border border-green-200 bg-green-50 text-green-700 capitalize">
+                <Check size={14} /> {catLabel(f)}
+              </span>
+            ) : (
+              <button key={f} type="button" onClick={() => openAdd(f)}
+                className="inline-flex items-center gap-1.5 px-3 py-2 min-h-11 rounded-xl text-xs font-semibold border border-dashed border-slate-300 text-slate-600 hover:bg-slate-50 capitalize">
+                <Plus size={14} /> {catLabel(f)}
+              </button>
+            )))}
+          </div>
+          {filled.includes('general') && SCORE_FOLDERS.some((f) => !filled.includes(f)) && (
+            <p className="text-xs text-slate-500">
+              Documents under General do not count. To move one, edit it (pencil) and change its category.
+            </p>
+          )}
+        </section>
+      )}
 
       <PublicProfileCard />
 
@@ -516,7 +546,7 @@ export default function DocumentVault() {
             icon={FolderOpen}
             message="No documents yet"
             sub="Add a resume, marksheet or ID — they stay here for applications."
-            action={<Button type="button" onClick={openAdd}><Plus size={15} /> Add Document</Button>}
+            action={<Button type="button" onClick={() => openAdd()}><Plus size={15} /> Add Document</Button>}
           />
         )
       )}

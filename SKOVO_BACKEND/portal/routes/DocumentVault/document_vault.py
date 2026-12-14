@@ -58,12 +58,15 @@ class DocumentList(Resource):
             docs = [_dict(d) for d in rows]
             pro = is_pro(user_id)
             cap = free_limit('vault_docs')
-            used = len(rows) if not cat else len(call_proc('sp_docvault_by_user', user_id, None) or [])
+            every = rows if not cat else (call_proc('sp_docvault_by_user', user_id, None) or [])
+            used = len(every)
             return jsonify(response={
                 'documents': docs,
                 'total': len(docs),
                 'is_pro': pro,
                 'used': used,
+                # Across all folders, whatever filter the list is showing.
+                'filled_folders': sorted({(d.get('category') or '').lower() for d in every}),
                 'limit': None if pro else cap,
                 'remaining': None if pro else max(0, cap - used),
             }, status=200, bool=True)
@@ -201,6 +204,10 @@ class DocumentDetail(Resource):
             db.session.commit()
             if not res or not res.get('updated'):
                 return jsonify(response={'message': 'Not found.'}, status=404, bool=False)
+            # Moving a document into a folder can be what completes all four.
+            from portal.helpers import score
+            score.award_vault_complete(user_id)
+            db.session.commit()
             return jsonify(response={'message': 'Updated.'}, status=200, bool=True)
         except Exception as e:
             db.session.rollback()

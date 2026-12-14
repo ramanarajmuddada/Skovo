@@ -14,6 +14,7 @@ from flask_jwt_extended import jwt_required, get_jwt_identity
 from portal.models import db
 from portal.helpers.sp import call_proc, call_proc_one
 from portal.helpers.helpers import serialize_datetime
+from portal.helpers.score import settle_vault, used_ever
 from . import ns, logger
 
 
@@ -24,6 +25,8 @@ class ScoreSummary(Resource):
     def get(self):
         try:
             user_id = get_jwt_identity()
+            # Before the read, so points it pays are in the number returned.
+            settle_vault(user_id)
             # ── SP: sp_score_read ────────────────────────────────────────────
             # Rebuilds only when this student's ledger or the rule config has
             # moved since the cache was built; otherwise it is a plain read.
@@ -274,6 +277,7 @@ def _next_actions(user_id, nxt, limit=4):
         return []
 
     gate_locked = bool(nxt)   # still working toward something
+    paid_ever = used_ever(user_id)
     out = []
     for r in rows:
         guide = _ACTION_GUIDE.get(r.get('event_type'))
@@ -302,6 +306,9 @@ def _next_actions(user_id, nxt, limit=4):
         times = int(r.get('times') or 0)
         cap_type = (r.get('cap_type') or 'none').lower()
         cap_value = r.get('cap_value')
+        # These two caps are for life, not for the current stage.
+        if cap_type in ('once', 'lifetime'):
+            times = max(times, paid_ever.get(r.get('event_type'), 0))
 
         if cap_type in ('once', 'per_item') and cap_value is not None:
             remaining_uses = max(0, int(cap_value) - times) if cap_type == 'once' else None
@@ -320,6 +327,7 @@ def _next_actions(user_id, nxt, limit=4):
             'route': route,
             'points_each': points,
             'remaining_uses': remaining_uses,     # null = repeatable
+            'cap_type': cap_type,
             'points_available': round(headroom, 1),
             'done_already': times,
             # The screens phrase the "how" from these. Without them a rule that
@@ -365,6 +373,8 @@ class ScoreUnlocks(Resource):
     def get(self):
         try:
             user_id = get_jwt_identity()
+            settle_vault(user_id)
+            db.session.commit()
             # ── SP: sp_score_unlocks ─────────────────────────────────────────
             row = call_proc_one('sp_score_unlocks', user_id) or {}
             score = int(row.get('score') or 0)

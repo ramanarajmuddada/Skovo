@@ -262,6 +262,33 @@ def recalc(user_id):
         return None
 
 
+def used_ever(user_id):
+    """{event_type: times paid}, across every stage.
+
+    This is what sp_score_award counts against a "once" or "lifetime" cap. The
+    breakdown counts the current stage only, so after a stage change it offered
+    points that could never be paid again.
+    """
+    try:
+        from portal.helpers.sp import call_proc
+        rows = call_proc('sp_score_used_ever', user_id) or []
+        return {r.get('event_type'): int(r.get('times') or 0) for r in rows}
+    except Exception as e:
+        logger.error(f"used-ever lookup failed (user={user_id}): {e}")
+        return {}
+
+
+def settle_vault(user_id):
+    """Pay the vault points if the folders are full but nothing has paid them.
+
+    The check runs when a document is added or edited; this catches anyone whose
+    folders filled before that was true.
+    """
+    if not user_id or used_ever(user_id).get(PROFILE_COMPLETED):
+        return 0
+    return award_vault_complete(user_id)
+
+
 def award_vault_complete(user_id):
     """Award PROFILE_COMPLETED once the vault holds all four spec folders."""
     try:
