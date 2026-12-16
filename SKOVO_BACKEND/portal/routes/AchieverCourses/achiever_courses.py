@@ -485,7 +485,7 @@ class CourseEnroll(Resource):
                         currency=get_payment_setting('currency'),
                         customer={'id': user_id, 'phone': phone,
                                   'email': me.get('email'), 'name': me.get('full_name')},
-                        return_url=f"{os.environ.get('FRONTEND_URL', '')}/courses?order={order_uuid}",
+                        return_url=f"{os.environ.get('FRONTEND_URL', '')}/payment-result?order={order_uuid}",
                         notify_url=f"{os.environ.get('API_URL', '')}/v1/webhooks/cashfree",
                         note=f"Course {course_id[:8]}",
                     )

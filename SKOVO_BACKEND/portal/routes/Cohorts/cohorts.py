@@ -793,7 +793,7 @@ class CohortEnroll(Resource):
                             'email': (me or {}).get('email'),
                             'name': (me or {}).get('full_name'),
                         },
-                        return_url=f"{os.environ.get('FRONTEND_URL', '')}/bookings?order={order_id}",
+                        return_url=f"{os.environ.get('FRONTEND_URL', '')}/payment-result?order={order_id}",
                         notify_url=f"{os.environ.get('API_URL', '')}/v1/webhooks/cashfree",
                         note=f"Cohort {cohort_id[:8]}",
                     )

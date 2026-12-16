@@ -4,7 +4,7 @@ import CancellationRules from '../v1/CancellationRules';
 import { Link } from 'react-router-dom';
 import { X, Calendar, Clock, Users, CheckCircle2, IndianRupee, Video, Loader2, Star } from 'lucide-react';
 import { api } from '../../services/api';
-import { openCheckout, confirmOrder, needsPhone } from '../../services/payment';
+import { openCheckout, needsPhone } from '../../services/payment';
 import { SeatMeter } from './CohortCard';
 import ReviewsBlock from './ReviewsBlock';
 import AvatarImg from '../ui/AvatarImg';
@@ -322,22 +322,10 @@ export default function CohortDetailsSlideover({ cohort, isOpen, onClose, onEnro
       const { order_id, payment_session_id, mode } = data.response;
 
       try {
-        await openCheckout({ paymentSessionId: payment_session_id, mode });
+        await openCheckout({ paymentSessionId: payment_session_id, mode, orderId: order_id });
       } catch (e) {
         setError(e.message || 'Could not open the payment window.');
         return;
-      }
-
-      const outcome = await confirmOrder(api, order_id);
-      if (outcome.paid) {
-        setJustEnrolled(true);
-        if (onEnrolled) onEnrolled(cohort.id);
-      } else if (outcome.pending) {
-        // The seat is still held while the webhook lands — saying "failed"
-        // here would be wrong and would send them to support for nothing.
-        setError('Payment is still being confirmed. Check My Bookings shortly.');
-      } else {
-        setError('Payment was not completed. Your seat is held for a few minutes — try again from checkout.');
       }
     } catch {
       setError('Network error. Please try again.');

@@ -51,15 +51,19 @@ class PaymentOrderStatus(Resource):
                 return jsonify(response={'message': 'Order not found'}, status=404, bool=False)
 
             status = row[3]
+            attempt = None
 
             if status not in TERMINAL:
                 status = _reconcile(order_id, row[1], row[2]) or status
+                if status not in TERMINAL:
+                    attempt = _last_attempt(row[1])
 
             return jsonify(response={
                 'order_id':   row[0],
                 'order_no':   row[1],
                 'kind':       row[2],
                 'status':     status,
+                'attempt':    attempt,
                 'amount':     float(row[4]) if row[4] is not None else None,
                 'currency':   row[5],
                 'expires_at': serialize_datetime(row[9]) if row[9] else None,
@@ -127,6 +131,29 @@ def _reconcile(order_id, order_no, kind):
     # ACTIVE — the student has not finished paying. Leave the hold alone;
     # expire_payment_holds owns that decision.
     return None
+
+
+def _last_attempt(order_no):
+    """What happened to the latest try on an order that is still unpaid.
+
+    'pending', 'failed', 'cancelled', or None when Cashfree has no attempt to
+    show. The order itself stays open, because the student can try again.
+    """
+    from portal.helpers.cashfree import get_payments, CashfreeError, CashfreeNotConfigured
+
+    try:
+        tries = get_payments(order_no) or []
+    except (CashfreeError, CashfreeNotConfigured) as e:
+        logger.warning("Could not read payments for %s: %s", order_no, e)
+        return None
+    if not tries:
+        return None
+    states = [t.get('payment_status') for t in tries]
+    # Money may still be moving on any try, so that outranks a later failure.
+    if 'PENDING' in states or 'SUCCESS' in states:
+        return 'pending'
+    latest = max(tries, key=lambda t: t.get('payment_time') or '').get('payment_status')
+    return 'failed' if latest == 'FAILED' else 'cancelled'
 
 
 # ── Student: their own payment history ────────────────────────────────────────

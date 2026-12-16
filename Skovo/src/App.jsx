@@ -58,6 +58,7 @@ const AchieverPublicProfile   = /* @__PURE__ */ lazy(() => import('./pages/Achie
 // v1-hidden: const ReadinessAssessment     = /* @__PURE__ */ lazy(() => import('./pages/ReadinessAssessment'));
 const Bookings                = /* @__PURE__ */ lazy(() => import('./pages/Bookings'));
 const PaymentHistory          = /* @__PURE__ */ lazy(() => import('./pages/PaymentHistory'));
+const PaymentResult           = /* @__PURE__ */ lazy(() => import('./pages/PaymentResult'));
 const SkovoPro                = /* @__PURE__ */ lazy(() => import('./pages/SkovoPro'));
 const Tasks                   = /* @__PURE__ */ lazy(() => import('./pages/Tasks'));
 const Notifications           = /* @__PURE__ */ lazy(() => import('./pages/Notifications'));
@@ -379,6 +380,7 @@ function App() {
             {/* v1-hidden: <Route path="/readiness-assessment"          element={<ReadinessAssessment />} /> */}
             <Route path="/bookings"                      element={<Bookings />} />
             <Route path="/payments"                      element={<PaymentHistory />} />
+            <Route path="/payment-result"                element={<PaymentResult />} />
             <Route path="/skovo-pro"                     element={<SkovoPro />} />
             <Route path="/tasks"                         element={<Tasks />} />
             <Route path="/notifications"                 element={<Notifications />} />

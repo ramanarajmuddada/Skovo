@@ -431,6 +431,7 @@ export default function Colleges() {
                   }
                   fields={[
                     { label: 'Ranking', value: c.nirf_ranking ? `#${c.nirf_ranking}` : '—' },
+                    { label: 'NAAC', value: c.naac_grade || '—' },
                     { label: 'Avg Package', value: c.avg_package ? `₹${c.avg_package}L` : '—' },
                     {
                       label: 'Annual Fee',
@@ -460,6 +461,7 @@ export default function Colleges() {
                 <Th>College</Th>
                 <Th>Type</Th>
                 <Th right>Ranking</Th>
+                <Th right>NAAC</Th>
                 <Th right>Avg Package</Th>
                 <Th right>Annual Fee</Th>
                 <Th right>Actions</Th>
@@ -482,6 +484,7 @@ export default function Colleges() {
                     </Td>
                     <Td><Category college={c} /></Td>
                     <Td right><span className="text-slate-700 font-medium">{c.nirf_ranking ? `#${c.nirf_ranking}` : '—'}</span></Td>
+                    <Td right><span className="text-slate-700 font-medium">{c.naac_grade || '—'}</span></Td>
                     <Td right><span className="text-emerald-700 font-medium">{c.avg_package ? `₹${c.avg_package}L` : '—'}</span></Td>
                     <Td right><span className="text-slate-600">{c.annual_fees_min
                       ? `₹${Number(c.annual_fees_min).toLocaleString('en-IN')}${c.annual_fees_max ? ` – ₹${Number(c.annual_fees_max).toLocaleString('en-IN')}` : ''}`

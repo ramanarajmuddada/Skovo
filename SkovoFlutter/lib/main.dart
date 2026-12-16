@@ -22,6 +22,24 @@ import 'package:url_launcher/url_launcher.dart';
 const _appHost = 'skovoai.com';
 const _background = Color(0xFF020617);
 const _files = MethodChannel('skovo/files');
+const _upi = MethodChannel('skovo/upi');
+
+// Cashfree's checkout offers PhonePe, Google Pay and other UPI apps inside a
+// web view only when window.Android has these two methods. It reads the list
+// synchronously, so the list is collected before the page loads.
+String _upiScript(String apps) => '''
+(function () {
+  if (window.Android) return;
+  var apps = ${jsonEncode(apps)};
+  window.Android = {
+    getAppList: function () { return apps; },
+    openApp: function (app, link) {
+      window.location.href = 'skovoupi://open?app=' + encodeURIComponent(app) + '&link=' + encodeURIComponent(link);
+      return true;
+    }
+  };
+})();
+''';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -118,6 +136,14 @@ Future<NavigationActionPolicy> _decide(NavigationAction action) async {
   if (uri == null) return NavigationActionPolicy.ALLOW;
   final scheme = uri.scheme;
   if (scheme == 'about' || scheme == 'blob' || scheme == 'data' || scheme == 'javascript') return NavigationActionPolicy.ALLOW;
+  if (scheme == 'skovoupi') {
+    // Sent by the script below when the checkout asks for one UPI app.
+    final q = Uri.parse(uri.toString()).queryParameters;
+    try {
+      await _upi.invokeMethod('open', {'package': q['app'], 'link': q['link']});
+    } catch (_) {/* that app could not be opened */}
+    return NavigationActionPolicy.CANCEL;
+  }
   if (scheme != 'http' && scheme != 'https') {
     // upi://, tel:, mailto:, intent: ... belong to other apps (UPI apps, phone, mail).
     await _openOutside(Uri.parse(uri.toString()));
@@ -166,7 +192,13 @@ class _SkovoHomeState extends State<SkovoHome> {
   Future<void> _prepare() async {
     await BundledSite.load();
     final bridge = await rootBundle.loadString('assets/flutter-bridge.js');
+    var apps = '[]';
+    try {
+      apps = await _upi.invokeMethod<String>('list') ?? '[]';
+    } catch (_) {/* no list: the checkout shows the QR code only */}
     _scripts = UnmodifiableListView([
+      // All frames: the checkout runs in a frame of its own.
+      UserScript(source: _upiScript(apps), injectionTime: UserScriptInjectionTime.AT_DOCUMENT_START, forMainFrameOnly: false),
       UserScript(source: bridge, injectionTime: UserScriptInjectionTime.AT_DOCUMENT_START, forMainFrameOnly: true),
     ]);
     if (mounted) setState(() => _ready = true);

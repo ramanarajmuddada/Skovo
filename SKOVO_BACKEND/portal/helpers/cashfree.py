@@ -210,6 +210,11 @@ def get_order(order_no):
     return _request('GET', f'/orders/{order_no}')
 
 
+def get_payments(order_no):
+    """Every payment attempt made against an order (a list, possibly empty)."""
+    return _request('GET', f'/orders/{order_no}/payments')
+
+
 def refund(order_no, refund_id, amount, note=None):
     """Refund against an order. `refund_id` must be unique and is the caller's
     idempotency key — retrying with the same id will not double-refund."""

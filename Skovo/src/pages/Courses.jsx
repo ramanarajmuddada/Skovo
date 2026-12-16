@@ -5,7 +5,7 @@ import {
   GraduationCap, Filter, Award, Circle, Printer, Eye,
 } from 'lucide-react';
 import { api } from '../services/api';
-import { openCheckout, confirmOrder, needsPhone } from '../services/payment';
+import { openCheckout, needsPhone } from '../services/payment';
 import { Th, Td, TableShell, LoadingRows, EmptyState, ActionBtn, Avatar, Pagination } from '../components/ui/TableComponents';
 import { useMasters } from '../hooks/useMasters';
 
@@ -209,18 +209,12 @@ function CourseDetailModal({ course, onClose, onEnrolled }) {
       const { order_id, payment_session_id, mode } = opened.response;
 
       try {
-        await openCheckout({ paymentSessionId: payment_session_id, mode });
+        await openCheckout({ paymentSessionId: payment_session_id, mode, orderId: order_id });
       } catch (e) {
         setError(e.message || 'Could not open the payment window.');
         setEnrolling(false);
         return;
       }
-
-      const outcome = await confirmOrder(api, order_id);
-      if (outcome.paid) { onEnrolled(course.id); onClose(); }
-      else if (outcome.pending) setError('Payment is still being confirmed. Refresh in a moment.');
-      else setError('Payment was not completed.');
-      setEnrolling(false);
     } catch { setError('Something went wrong.'); setEnrolling(false); }
   };
 

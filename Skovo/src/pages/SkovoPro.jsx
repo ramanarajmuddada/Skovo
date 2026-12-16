@@ -5,7 +5,7 @@ import { Link } from 'react-router-dom';
 import { Crown, Check, Loader2, Sparkles, Lock, ArrowRight,
          GraduationCap, Users, Briefcase, Bot, Wrench } from 'lucide-react';
 import { api } from '../services/api';
-import { openCheckout, confirmOrder, needsPhone } from '../services/payment';
+import { openCheckout, needsPhone } from '../services/payment';
 import { PLAN_KEYS, clearPendingPlan } from '../utils/checkoutIntent';
 import { StudentPage, Input, Toast } from '../components/ui/index.jsx';
 import { LoadError } from '../components/ui/TableComponents';
@@ -200,19 +200,12 @@ export default function SkovoPro() {
       const { order_id, payment_session_id, mode } = opened.response;
 
       try {
-        await openCheckout({ paymentSessionId: payment_session_id, mode });
+        await openCheckout({ paymentSessionId: payment_session_id, mode, orderId: order_id });
       } catch (e) {
         setErr(e.message || 'Could not open the payment window.');
         setBusy(false);
         return;
       }
-
-      // The webhook activates the plan; this only reports what it decided.
-      const outcome = await confirmOrder(api, order_id);
-      if (outcome.paid) { setMsg('Welcome to Skovo Pro. Your membership is active.'); load(); }
-      else if (outcome.pending) setErr('Payment is still being confirmed. Refresh in a moment.');
-      else setErr('Payment was not completed.');
-      setBusy(false);
     } catch { setErr('Something went wrong.'); setBusy(false); }
   };
 

@@ -50,6 +50,7 @@ public class MainActivity extends BridgeActivity {
         web.addJavascriptInterface(new Printing(), "SkovoPrint");
         web.addJavascriptInterface(new Sharing(), "SkovoShare");
         web.addJavascriptInterface(new Saving(), "SkovoFiles");
+        web.addJavascriptInterface(new UpiApps(this), "Android");
         web.setWebChromeClient(new UploadChromeClient(getBridge()));
     }
 

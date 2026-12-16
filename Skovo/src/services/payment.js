@@ -7,12 +7,12 @@
  * subtly different, and the abandon path is the one that decides whether a
  * held seat comes back.
  *
- * The server is the source of truth for whether a payment succeeded. Nothing
- * here reports success — it reports that the widget closed, and the caller then
- * asks the backend what actually happened. A browser callback can be closed,
- * replayed, or fabricated; the webhook cannot.
+ * The server is the source of truth for whether a payment succeeded.
  */
 
+import { api } from './api';
+
+const FINAL = ['paid', 'settled', 'failed', 'expired', 'refunded'];
 const SDK_URL = 'https://sdk.cashfree.com/js/v3/cashfree.js';
 
 let sdkPromise = null;
@@ -62,53 +62,40 @@ export function needsPhone(user = currentUser()) {
 }
 
 /**
- * Open Cashfree checkout for a payment session opened by the server.
+ * Open Cashfree checkout, then show the payment result page.
  *
- * Resolves when the widget closes — for any reason. It never resolves "paid":
- * the caller polls the backend, which only trusts the webhook.
+ * The page changes as soon as either the checkout window closes or the server
+ * says the order is settled. The second matters for a QR code scanned with
+ * another phone: the window can stay open long after the money has moved.
+ * Nothing here decides that a payment succeeded; the result page asks the
+ * server, which asks Cashfree.
  *
- * `mode` must match the credentials the server used, or the session id will not
- * be found. It comes from the server for that reason, never from a build flag.
+ * `mode` must match the credentials the server used, so it comes from the server.
  */
-export async function openCheckout({ paymentSessionId, mode, redirectTarget = '_modal' }) {
+export async function openCheckout({ paymentSessionId, mode, orderId, redirectTarget = '_modal' }) {
   const ok = await loadCashfree();
   if (!ok) throw new Error('Could not load the payment gateway. Check your connection and retry.');
   if (!paymentSessionId) throw new Error('No payment session was returned by the server.');
 
   const cashfree = window.Cashfree({ mode: mode === 'production' ? 'production' : 'sandbox' });
 
-  // The SDK resolves on close, error, and success alike. Treat all three the
-  // same: the widget is done, now go ask the server.
-  const result = await cashfree.checkout({
-    paymentSessionId,
-    redirectTarget,
-  });
-
-  return {
-    closed: true,
-    error: result?.error || null,
-  };
-}
-
-/**
- * Ask the server what happened, with a short bounded retry.
- *
- * The webhook and the browser race: the student is usually back before Cashfree
- * has called us. Rather than show a wrong answer, poll briefly. If it is still
- * unresolved after this, the honest message is "we are confirming" — never
- * "failed", because the money may well have left their account.
- */
-export async function confirmOrder(api, orderId, { attempts = 6, delayMs = 1500 } = {}) {
-  for (let i = 0; i < attempts; i++) {
-    try {
-      const { data } = await api.get(`/payments/orders/${orderId}`);
-      const status = data?.response?.status;
-      if (status === 'paid' || status === 'settled') return { paid: true, status };
-      if (status === 'failed' || status === 'expired') return { paid: false, status };
-    } catch {
-      // Network blip mid-poll is not an answer — keep trying.
+  let open = true;
+  const settled = (async () => {
+    while (open) {
+      await new Promise(r => setTimeout(r, 3000));
+      try {
+        const { data } = await api.get(`/payments/orders/${orderId}`);
+        if (FINAL.includes(data?.response?.status)) return;
+      } catch { /* a network blip is not an answer */ }
     }
-    if (i < attempts - 1) await new Promise(r => setTimeout(r, delayMs));
+  })();
+
+  try {
+    await Promise.race([cashfree.checkout({ paymentSessionId, redirectTarget }), settled]);
+  } finally {
+    open = false;
   }
-  return { paid: false, status: 'pending', pending: true };
+  // A full page load, so the checkout window is removed with the old page.
+  window.location.assign(`/payment-result?order=${encodeURIComponent(orderId)}`);
+  await new Promise(() => {});     // the caller has nothing left to do
 }

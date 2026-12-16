@@ -5,7 +5,7 @@ import WalletToggle from '../components/v1/WalletToggle';
 import CancellationRules from '../components/v1/CancellationRules';
 import PriceRange from '../components/ui/PriceRange';
 import { api } from '../services/api';
-import { openCheckout, confirmOrder, needsPhone } from '../services/payment';
+import { openCheckout, needsPhone } from '../services/payment';
 import { Link } from 'react-router-dom';
 import { Search, Star, Briefcase, Users, BookOpen, Clock, CalendarCheck, Loader2, ShieldCheck, SlidersHorizontal, X } from 'lucide-react';
 import { PageHeader, StudentPage } from '../components/ui/index.jsx';
@@ -270,26 +270,12 @@ export function BookModal({ mentor, onClose, onBooked, initialOffering }) {
       const { order_id, payment_session_id, mode } = opened.response;
 
       try {
-        await openCheckout({ paymentSessionId: payment_session_id, mode });
+        await openCheckout({ paymentSessionId: payment_session_id, mode, orderId: order_id });
       } catch (e) {
         setError(e.message || 'Could not open the payment window.');
         setSaving(false);
         return;
       }
-
-      // The widget has closed. It does not know whether payment succeeded.
-      setError('');
-      const outcome = await confirmOrder(api, order_id);
-
-      if (outcome.paid) { onBooked(); onClose(); }
-      else if (outcome.pending) {
-        // Never say "failed" here: the money may already have left their
-        // account and the webhook is simply still in flight.
-        setError('Payment is still being confirmed. Check My Bookings in a moment.');
-      } else {
-        setError('Payment was not completed. The slot has been released.');
-      }
-      setSaving(false);
     } catch { setError('Connection error.'); setSaving(false); }
   };
 
