@@ -84,6 +84,8 @@ export default function CommunityChat({ groupId, toast }) {
   const [meta, setMeta] = useState(null);
   const [text, setText] = useState('');
   const [reply, setReply] = useState(null);
+  // Phones have no hover, so a tap on a message shows its actions.
+  const [openId, setOpenId] = useState(null);
   const [doubt, setDoubt] = useState(false);
   const [panel, setPanel] = useState('');
   const [helpers, setHelpers] = useState([]);
@@ -208,7 +210,8 @@ export default function CommunityChat({ groupId, toast }) {
           const canSolve = parent?.is_doubt && !parent.solved_by_message_id && (parent.is_mine || privileged) && !m.is_mine;
           return (
             <div key={m.id} className={`group flex ${m.is_mine ? 'justify-end' : 'justify-start'}`}>
-              <div className={`max-w-[85%] rounded-2xl px-3 py-2 shadow-sm ${m.is_mine ? 'chat-bubble-mine' : 'chat-bubble-other'} ${m.is_doubt ? 'ring-2 ring-amber-300' : ''}`}>
+              <div onClick={() => setOpenId((id) => (id === m.id ? null : m.id))}
+                   className={`max-w-[85%] rounded-2xl px-3 py-2 shadow-sm ${m.is_mine ? 'chat-bubble-mine' : 'chat-bubble-other'} ${m.is_doubt ? 'ring-2 ring-amber-300' : ''}`}>
                 {!m.is_mine && <p className="chat-sender text-[11px] font-semibold">{m.sender_name}</p>}
                 {m.reply_to && <p className="chat-quote text-[11px] pl-2 truncate">{m.reply_to.sender_name}: {m.reply_to.body}</p>}
                 {m.is_doubt && <p className="chat-doubt text-[10px] font-bold inline-flex items-center gap-0.5"><HelpCircle size={11} /> Doubt{m.solved_by_message_id && ' · Solved ✅'}</p>}
@@ -227,7 +230,7 @@ export default function CommunityChat({ groupId, toast }) {
                   <span className="chat-meta text-[10px] ml-auto">{time(m.created_at)}</span>
                 </div>
                 {!m.deleted && (
-                  <div className="chat-meta hidden group-hover:flex gap-1.5 mt-1 flex-wrap">
+                  <div className={`chat-meta ${openId === m.id ? 'flex' : 'hidden group-hover:flex'} gap-1.5 mt-1 flex-wrap`}>
                     {EMOJI.map((e) => <button key={e} onClick={() => act(() => api.post(`/assemble/chat/${m.id}/react`, { emoji: e }))} className="text-xs">{e}</button>)}
                     <button onClick={() => setReply(m)} title="Reply"><Reply size={13} /></button>
                     {canSolve && <button onClick={() => act(() => api.post(`/assemble/chat/${parent.id}/solve`, { answer_id: m.id }), 'Solved')} title="This solved the doubt" className="text-emerald-600"><CheckCircle2 size={13} /></button>}

@@ -257,7 +257,7 @@ export default function Colleges() {
   return (
     <StudentPage className="space-y-5 sm:space-y-6">
       <PageHeader title="Colleges" subtitle={headerSub}
-        action={<Button variant="secondary" onClick={() => setAdding(true)}><Plus size={16} /> Add College</Button>} />
+        action={<Button onClick={() => setAdding(true)}><Plus size={16} /> Add College</Button>} />
 
       <AddCollegeModal
         open={adding}
