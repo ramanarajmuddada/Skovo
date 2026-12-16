@@ -63,4 +63,47 @@ BEGIN
     SELECT ROW_COUNT() AS deleted;
 END$$
 
+-- Makes a student's vault points match the documents still in the vault.
+DROP PROCEDURE IF EXISTS `sp_score_vault_sync`$$
+CREATE PROCEDURE `sp_score_vault_sync`(IN p_user CHAR(36))
+BEGIN
+    DECLARE v_changed INT DEFAULT 0;
+    DECLARE v_points DECIMAL(5,2) DEFAULT 0;
+    DECLARE v_free INT DEFAULT 0;
+
+    -- 1. A deleted document takes its upload points with it.
+    DELETE e FROM `score_events` e
+      JOIN `document_vault` d ON d.`id` = e.`ref_id` AND d.`user_id` = e.`user_id`
+     WHERE e.`user_id` = p_user AND e.`event_type` = 'document_uploaded' AND d.`is_active` = 0;
+    SET v_changed = ROW_COUNT();
+
+    -- 2. The all-folders-filled points need all four folders to stay filled.
+    IF (SELECT COUNT(DISTINCT LOWER(`category`)) FROM `document_vault`
+         WHERE `user_id` = p_user AND `is_active` = 1
+           AND LOWER(`category`) IN ('id_proof', 'marksheet', 'certificate', 'resume')) < 4 THEN
+        DELETE FROM `score_events`
+         WHERE `user_id` = p_user AND `event_type` = 'profile_completed' AND `ref_id` = 'vault-complete';
+        SET v_changed = v_changed + ROW_COUNT();
+    END IF;
+
+    -- 3. A place freed under the limit goes to a document uploaded over it.
+    SELECT IFNULL(MAX(`points`), 0),
+           GREATEST(0, IFNULL(MAX(`cap_value`), 0) - (SELECT COUNT(*) FROM `score_events`
+                WHERE `user_id` = p_user AND `event_type` = 'document_uploaded'
+                  AND (`meta` IS NULL OR `meta` <> 'capped')))
+      INTO v_points, v_free
+      FROM `score_event_rules`
+     WHERE `event_type` = 'document_uploaded' AND `is_active` = 1 AND `cap_type` = 'lifetime';
+
+    IF v_free > 0 THEN
+        UPDATE `score_events` SET `points` = v_points, `meta` = NULL
+         WHERE `user_id` = p_user AND `event_type` = 'document_uploaded' AND `meta` = 'capped'
+           AND `ref_id` IN (SELECT `id` FROM `document_vault` WHERE `user_id` = p_user AND `is_active` = 1)
+         ORDER BY `seq` LIMIT v_free;
+        SET v_changed = v_changed + ROW_COUNT();
+    END IF;
+
+    SELECT v_changed AS changed;
+END$$
+
 DELIMITER ;

@@ -278,12 +278,33 @@ def used_ever(user_id):
         return {}
 
 
-def settle_vault(user_id):
-    """Pay the vault points if the folders are full but nothing has paid them.
+def sync_vault(user_id):
+    """Take back points for documents no longer in the vault. Never raises."""
+    if not user_id:
+        return 0
+    try:
+        from portal.helpers import readiness_v21 as rv
+        if rv.enabled():          # v2.1 keeps its own ledger
+            return 0
+        row = call_proc_one('sp_score_vault_sync', user_id) or {}
+        changed = int(row.get('changed') or 0)
+        if changed:
+            # Removing rows does not move the ledger forward, so the cached
+            # score would not notice on its own.
+            call_proc_one('sp_score_recalc', user_id)
+        return changed
+    except Exception as e:
+        logger.error(f"vault score sync failed (user={user_id}): {e}")
+        return 0
 
-    The check runs when a document is added or edited; this catches anyone whose
-    folders filled before that was true.
+
+def settle_vault(user_id):
+    """Bring the vault points in line with the folders before a score is shown.
+
+    Documents deleted before deletion took points back are corrected here, and
+    so is anyone whose folders filled before that was checked on upload.
     """
+    sync_vault(user_id)
     if not user_id or used_ever(user_id).get(PROFILE_COMPLETED):
         return 0
     return award_vault_complete(user_id)

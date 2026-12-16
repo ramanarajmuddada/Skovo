@@ -159,6 +159,10 @@ Future<NavigationActionPolicy> _decide(NavigationAction action) async {
 
 InAppWebViewSettings _settings() => InAppWebViewSettings(
       useShouldInterceptRequest: true,
+      // The checkout asks for a UPI app from inside a frame. Without this the
+      // frame also tries to load the address itself and shows "Web page not
+      // available". _decide still receives it and opens the app.
+      regexToCancelSubFramesLoading: r'^(skovoupi|upi|tez|gpay|phonepe|paytmmp|credpay|bhim|intent):.*',
       javaScriptCanOpenWindowsAutomatically: true,
       supportMultipleWindows: true,
       mediaPlaybackRequiresUserGesture: false,

@@ -205,7 +205,9 @@ class DocumentDetail(Resource):
             if not res or not res.get('updated'):
                 return jsonify(response={'message': 'Not found.'}, status=404, bool=False)
             # Moving a document into a folder can be what completes all four.
+            # Moving one out of a folder can also undo it.
             from portal.helpers import score
+            score.sync_vault(user_id)
             score.award_vault_complete(user_id)
             db.session.commit()
             return jsonify(response={'message': 'Updated.'}, status=200, bool=True)
@@ -222,6 +224,9 @@ class DocumentDetail(Resource):
             db.session.commit()
             if not res or not res.get('deleted'):
                 return jsonify(response={'message': 'Not found.'}, status=404, bool=False)
+            from portal.helpers import score
+            score.sync_vault(user_id)
+            db.session.commit()
             return jsonify(response={'message': 'Deleted.'}, status=200, bool=True)
         except Exception as e:
             db.session.rollback()
