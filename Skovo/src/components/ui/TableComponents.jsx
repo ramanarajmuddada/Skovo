@@ -241,9 +241,12 @@ let pagerSeq = 0;
 // Page size is NOT remembered across lists: every list opens at its own
 // default (20). Remembering it carried one list's "Show 100" onto every other.
 
-export function Pagination({ page, pages, total, perPage, onPage, onPerPage }) {
-  const start = total === 0 ? 0 : (page - 1) * perPage + 1;
-  const end   = Math.min(page * perPage, total);
+// `allowAll` adds an "All" choice; a list that offers it must handle perPage
+// === 'all' itself, as one page holding every row.
+export function Pagination({ page, pages, total, perPage, onPage, onPerPage, allowAll = false }) {
+  const all = perPage === 'all';
+  const start = total === 0 ? 0 : all ? 1 : (page - 1) * perPage + 1;
+  const end   = all ? total : Math.min(page * perPage, total);
   const rootRef = React.useRef(null);
   const idRef = React.useRef(null);
   if (idRef.current == null) idRef.current = ++pagerSeq;
@@ -316,7 +319,7 @@ export function Pagination({ page, pages, total, perPage, onPage, onPerPage }) {
   };
 
   const changePerPage = (v) => {
-    const n = Number(v);
+    const n = v === 'all' ? v : Number(v);
     onPerPage?.(n);
     onPage?.(1);
   };
@@ -347,7 +350,8 @@ export function Pagination({ page, pages, total, perPage, onPage, onPerPage }) {
           className="w-20 shrink-0"
           value={perPage}
           onChange={changePerPage}
-          options={[10, 20, 50, 100].map(n => ({ value: n, label: String(n) }))}
+          options={[10, 20, 50, 100, ...(allowAll ? ['all'] : [])]
+            .map(n => ({ value: n, label: n === 'all' ? 'All' : String(n) }))}
           // Four fixed numbers are not worth a search field, and in an 80px
           // trigger the menu inherits that width, so the box rendered as a
           // clipped "Searc".

@@ -215,12 +215,31 @@ export default function Colleges() {
   useEffect(() => {
     const seq = ++reqSeq.current;
     const current = () => seq === reqSeq.current;
-    api.getCached('/colleges/', params, {
+    // "All": the server sends at most 100 at a time, so fetch the pages and join
+    // them. A few at a time, and stop if the filters change meanwhile.
+    const everything = async () => {
+      const get = (n) => api.getCached('/colleges/', { ...params, page: n, per_page: 100 }, { ttl: LIST_TTL });
+      const { data } = await get(1);
+      if (!data?.bool) return { data };
+      const rows = [...data.response.colleges];
+      const pages = data.pagination?.pages || 1;
+      for (let n = 2; n <= pages && current(); n += 4) {
+        const batch = await Promise.all([n, n + 1, n + 2, n + 3].filter((x) => x <= pages).map(get));
+        for (const { data: d } of batch) {
+          if (!d?.bool) return { data: d };
+          rows.push(...d.response.colleges);
+        }
+      }
+      return { data: { ...data, response: { ...data.response, colleges: rows },
+        pagination: { total: data.pagination?.total ?? rows.length, pages: 1 } } };
+    };
+    const request = params.per_page === 'all' ? everything() : api.getCached('/colleges/', params, {
       ttl: LIST_TTL,
       // Served from cache, then the server disagreed — take the newer list,
       // but only if this request is still the one on screen.
       onStale: ({ data }) => { if (current()) applyList(data); },
-    })
+    });
+    request
       .then(({ data }) => { if (current()) applyList(data); })
       .catch(() => { if (current()) { setColleges([]); setLoadError('Could not load colleges. Check your connection and try again.'); } })
       .finally(() => { if (current()) setLoadedKey(paramsKey); });
@@ -511,7 +530,7 @@ export default function Colleges() {
       <div className="mt-3">
         <Pagination
           page={page} pages={pagination?.pages || 1} total={pagination?.total || 0}
-          perPage={perPage} onPage={setPage} onPerPage={pp => { setPerPage(pp); setPage(1); }} />
+          perPage={perPage} onPage={setPage} onPerPage={pp => { setPerPage(pp); setPage(1); }} allowAll />
       </div>
       )}
 
