@@ -10,6 +10,11 @@
   }
   window.__skovoFlutter = 1;
 
+  // Flutter already keeps the page below the status bar (SafeArea), so the web
+  // page must not leave that space a second time.
+  var noInset = function () { document.documentElement.style.setProperty('--safe-top', '0px'); };
+  if (document.documentElement) noInset(); else document.addEventListener('DOMContentLoaded', noInset);
+
   // Printing and documents. A WebView has no print dialog and no second window.
   window.print = function () { call('printPage'); };
   var open = window.open.bind(window);

@@ -278,10 +278,11 @@ function UserMenu({ user }) {
       {/* Avatar button */}
       <button
         onClick={() => setOpen(o => !o)}
-        className="w-11 h-11 rounded-full flex items-center justify-center text-white font-bold text-sm shrink-0 cursor-pointer hover:opacity-90 transition-opacity overflow-hidden"
-        style={{ backgroundColor: 'var(--accent)' }}
+        className="app-header-icon cursor-pointer"
         title={name}
       >
+        <span className="w-9 h-9 rounded-full overflow-hidden flex items-center justify-center text-white font-bold text-sm ring-2 ring-slate-400/30"
+          style={{ backgroundColor: 'var(--accent)' }}>
         {showPhoto ? (
           <img
             src={photoUrl}
@@ -293,6 +294,7 @@ function UserMenu({ user }) {
             onError={() => setFailedPhoto(photoUrl)}
           />
         ) : initial}
+        </span>
       </button>
 
       {open && (
@@ -412,15 +414,15 @@ function NotifBell() {
       // Opening the page does not read anything: the badge keeps the real
       // number until notifications are actually marked read there.
       onClick={() => navigate('/notifications')}
-      className="relative min-h-11 min-w-11 p-2 text-slate-500 hover:text-slate-800 hover:bg-slate-100 rounded-xl transition-all"
+      className="app-header-icon text-slate-600 hover:text-slate-900 hover:bg-slate-100"
       title="Notifications"
     >
-      <Bell size={18} />
+      <Bell size={21} />
       {count > 0 && (
         // A small pill at the bell's corner that grows with the number
         // (3, 12, 99+), instead of a fixed circle squeezing "9+" over the icon.
         <span aria-label={`${count} unread`}
-              className="absolute top-1 right-1 translate-x-1/3 -translate-y-1/3 min-w-[18px] h-[18px] px-1 rounded-full bg-red-600 text-white text-[10px] font-bold leading-[18px] text-center tabular-nums shadow-sm">
+              className="absolute top-2 right-2 translate-x-1/3 -translate-y-1/3 ring-2 ring-white min-w-[18px] h-[18px] px-1 rounded-full bg-red-600 text-white text-[10px] font-bold leading-[18px] text-center tabular-nums shadow-sm">
           {count > 99 ? '99+' : count}
         </span>
       )}
@@ -518,7 +520,7 @@ export default function MainLayout() {
         <>
           <div className="fixed inset-0 bg-slate-900/60 z-30 lg:hidden backdrop-blur-sm" onClick={() => setOpen(false)} />
           <aside className="fixed inset-y-0 left-0 z-40 lg:hidden flex flex-col shadow-2xl"
-                 style={{ paddingTop: 'env(safe-area-inset-top)' }}>
+                 style={{ paddingTop: 'var(--safe-top)' }}>
             <Sidebar onClose={() => setOpen(false)} />
           </aside>
         </>
@@ -528,16 +530,15 @@ export default function MainLayout() {
       <div className="flex-1 flex flex-col min-w-0">
 
         {/* ── Top Header ── */}
-        <header className="flex items-center gap-3 px-4 bg-white border-b border-slate-200 shrink-0 shadow-sm"
-          style={{ minHeight: 56, paddingTop: 'max(0px, env(safe-area-inset-top))' }}>
+        <header className="app-header bg-white border-b border-slate-200">
           {/* Mobile: hamburger */}
           <button
             type="button"
             aria-label="Open menu"
             onClick={() => setOpen(true)}
-            className="lg:hidden min-h-11 min-w-11 flex items-center justify-center text-slate-500 hover:text-slate-800 hover:bg-slate-100 rounded-xl transition-all"
+            className="app-header-icon lg:hidden text-slate-600 hover:text-slate-900 hover:bg-slate-100"
           >
-            <Menu size={20} />
+            <Menu size={22} />
           </button>
 
           {/* Mobile: current page, not a second logo wordmark.
@@ -551,7 +552,8 @@ export default function MainLayout() {
               below, so below sm the page itself says where you are and the
               header just carries the mark and the controls. */}
           <div className="flex lg:hidden items-center gap-2 min-w-0 flex-1">
-            <div className="w-7 h-7 rounded-lg shadow overflow-hidden shrink-0"><img src="/skovo-logo-blue.jpg" alt="" className="w-full h-full object-cover" /></div>
+            <div className="app-header-mark"><img src="/skovo-logo-blue.jpg" alt="" className="w-full h-full object-cover" /></div>
+            <span className="hidden min-[340px]:block sm:hidden font-extrabold tracking-tight text-slate-900 text-[17px]">Skovo</span>
             <span className="hidden sm:block font-bold text-slate-900 text-sm truncate">{pageTitle}</span>
           </div>
 

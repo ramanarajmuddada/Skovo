@@ -175,7 +175,7 @@ export default function AuthLayout({ children, variant = 'student' }) {
       <div
         className="flex-1 flex flex-col items-center justify-center-safe px-5 py-6 sm:p-10 bg-white overflow-y-auto"
         style={{
-          paddingTop: 'max(1.5rem, env(safe-area-inset-top))',
+          paddingTop: 'max(1.5rem, var(--safe-top))',
           paddingBottom: 'max(1.5rem, env(safe-area-inset-bottom))',
         }}
       >

@@ -9,6 +9,7 @@ import FreeTimes from '../../components/sessions/FreeTimes';
 import { CohortDetail } from '../../components/admin/AchieverCohortsPanel';
 import { Th, Td, TableShell, LoadingRows, EmptyState, Pagination, Avatar, RowCard, ConfirmModal, StatusBadge, ResponsiveTable } from '../../components/ui/TableComponents';
 import { FormSelect, DateRange, defaultRange, ErrorState, useToast, SkeletonCard } from '../../components/ui/index.jsx';
+import useRefreshOnReturn from '../../hooks/useRefreshOnReturn';
 // UI05-010 — the whiteboard is 1.7 MB and was statically imported here, so it
 // shipped in the main bundle and every achiever paid for it on every visit,
 // including the ones who never open a board. It only ever renders behind a
@@ -757,18 +758,19 @@ function CohortEnrollmentsTab() {
   // `.catch(() => {})` used to swallow the failure and leave the list empty, so
   // an outage read as "no enrolments yet" — the one message that tells the
   // achiever the opposite of what happened.
-  const load = useCallback(() => {
-    setLoading(true);
+  const load = useCallback((quiet) => {
+    if (quiet !== true) setLoading(true);
     achieverApi.get('/achievers/portal/enrollments', {
       from: range.from, to: range.to, status: filter, search: q.trim(),
       page, per_page: perPage,
     })
       .then(({ data: d }) => {
-        if (d.bool) { setData(d.response); setFailed(false); } else { setFailed(true); }
+        if (d.bool) { setData(d.response); setFailed(false); } else if (quiet !== true) { setFailed(true); }
       })
-      .catch(() => setFailed(true))
+      .catch(() => { if (quiet !== true) setFailed(true); })
       .finally(() => setLoading(false));
   }, [range.from, range.to, filter, q, page, perPage]);
+  useRefreshOnReturn(() => load(true));
 
   useEffect(() => {
     const id = setTimeout(load, q ? 300 : 0);
@@ -1027,8 +1029,8 @@ export default function AchieverBookings() {
   const [page,     setPage]     = useState(1);
   const [perPage,  setPerPage]  = useState(20);
 
-  const load = useCallback(() => {
-    setLoading(true);
+  const load = useCallback((quiet) => {
+    if (quiet !== true) setLoading(true);
     Promise.all([
       achieverApi.get('/achievers/portal/bookings', {
         from: win.from, to: win.to, search: q.trim(), status: 'all', page: 1, per_page: 200,
@@ -1040,11 +1042,12 @@ export default function AchieverBookings() {
           setSessions(sess.data.response);
           setCohorts(coh.data.response.cohorts || []);
           setFailed(false);
-        } else setFailed(true);
+        } else if (quiet !== true) setFailed(true);
       })
-      .catch(() => setFailed(true))
+      .catch(() => { if (quiet !== true) setFailed(true); })
       .finally(() => setLoading(false));
   }, [win.from, win.to, q]);
+  useRefreshOnReturn(() => load(true));
 
   useEffect(() => {
     const id = setTimeout(load, q ? 300 : 0);

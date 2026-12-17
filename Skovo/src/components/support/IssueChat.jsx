@@ -315,7 +315,7 @@ export default function SupportChatPanel({ issue, api, base, role = 'user', onCl
     <div className="fixed inset-0 z-[60] flex justify-end" role="dialog" aria-modal="true" aria-label={`Chat: ${issue.subject}`}>
       <div className="absolute inset-0 bg-black/40" onClick={onClose} />
       <div className="relative w-full sm:max-w-md h-full bg-white shadow-2xl flex flex-col"
-           style={{ paddingTop: 'env(safe-area-inset-top)' }}>
+           style={{ paddingTop: 'var(--safe-top)' }}>
         {/* Compact header: one line + "Details" so messages get the screen. */}
         <div className="shrink-0 border-b border-slate-200 px-4 py-3">
           <div className="flex items-center gap-2">

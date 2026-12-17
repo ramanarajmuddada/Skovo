@@ -9,6 +9,7 @@ import {
   Calendar, CheckCheck, Clock, BellDot,
 } from 'lucide-react';
 import { Tabs } from '../components/admin/v1/AdminV1Kit';
+import useRefreshOnReturn from '../hooks/useRefreshOnReturn';
 
 const TYPE_ICON = {
   task_scored:    CheckSquare,
@@ -135,6 +136,11 @@ export default function Notifications() {
   }, []);
 
   useEffect(() => { load(); }, [load]);
+  useRefreshOnReturn(() => {
+    api.get('/notifications/')
+      .then(({ data }) => { if (data.bool) { setNotifs(data.response.notifications || []); setLoadError(''); } })
+      .catch(() => {});
+  });
 
   const markRead = async (id) => {
     try {

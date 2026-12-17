@@ -329,7 +329,7 @@ export function Toast({ message, msg, type, ok }) {
   };
   return (
     <div role="status" aria-live="polite"
-         className={`fixed top-[max(1.25rem,env(safe-area-inset-top))] left-4 right-4 sm:left-auto sm:right-5 z-100 px-5 py-3 rounded-xl shadow-xl text-sm font-medium ${styles[tone] || styles.success} animate-in slide-in-from-top-2`}>
+         className={`fixed top-[max(1.25rem,var(--safe-top))] left-4 right-4 sm:left-auto sm:right-5 z-100 px-5 py-3 rounded-xl shadow-xl text-sm font-medium ${styles[tone] || styles.success} animate-in slide-in-from-top-2`}>
       {text}
     </div>
   );

@@ -1421,3 +1421,43 @@ html.dark .chat-pane {
 .chat-pane .chat-chip-mine { background: var(--chat-chip-mine); color: inherit; }
 .chat-pane .chat-doubt  { color: var(--chat-doubt); }
 .chat-pane .chat-empty  { color: var(--chat-empty); }
+
+/* ── Space under the phone's status bar ─────────────────────────────────────
+   One place, because the Flutter app already keeps the page below the status
+   bar and sets this to 0 (assets/flutter-bridge.js). Using env() directly in
+   each screen added the gap a second time there. */
+:root { --safe-top: env(safe-area-inset-top, 0px); }
+
+/* ── Top bar, shared by the student and achiever screens ─────────────────── */
+.app-header {
+  position: relative;
+  z-index: 20;
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 0.25rem;
+  min-height: calc(3.5rem + var(--safe-top));
+  padding: var(--safe-top) max(0.5rem, env(safe-area-inset-right)) 0 max(0.5rem, env(safe-area-inset-left));
+  box-shadow: 0 1px 2px rgb(15 23 42 / 0.05), 0 4px 16px -6px rgb(15 23 42 / 0.10);
+}
+@media (min-width: 640px) { .app-header { gap: 0.5rem; padding-left: 1rem; padding-right: 1rem; } }
+.app-header-icon {
+  position: relative;
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  border-radius: 9999px;
+  transition: background-color .15s, color .15s, transform .1s;
+}
+.app-header-icon:active { transform: scale(0.94); }
+.app-header-mark {
+  width: 2rem;
+  height: 2rem;
+  flex-shrink: 0;
+  overflow: hidden;
+  border-radius: 0.625rem;
+  box-shadow: 0 0 0 1px rgb(148 163 184 / 0.25), 0 2px 6px rgb(15 23 42 / 0.14);
+}

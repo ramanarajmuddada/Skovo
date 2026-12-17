@@ -506,7 +506,7 @@ export default function CohortDetailsSlideover({ cohort, isOpen, onClose, onEnro
       <div className="fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-40 transition-opacity" onClick={onClose} />
 
       <div className="fixed inset-y-0 right-0 w-full max-w-md bg-white shadow-2xl z-50 flex flex-col"
-           style={{ paddingTop: 'env(safe-area-inset-top)' }}>
+           style={{ paddingTop: 'var(--safe-top)' }}>
         {/* Header */}
         <div className="flex items-start justify-between p-4 sm:p-6 border-b border-slate-100">
           <div className="pr-8">

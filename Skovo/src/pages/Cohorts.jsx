@@ -9,6 +9,7 @@ import { EmptyState, LoadError } from '../components/ui/TableComponents';
 import { PageHeader, SearchBar, StudentPage, DateRange } from '../components/ui/index.jsx';
 import ProUpgradeBanner from '../components/ProUpgradeBanner.jsx';
 import PathNudge from '../components/profile/PathNudge';
+import useRefreshOnReturn from '../hooks/useRefreshOnReturn';
 
 // Status no longer comes from master data on this screen. It used to render the
 // cohort_status list as filter chips; the page now renders one section per
@@ -85,9 +86,9 @@ export default function Cohorts() {
 
   // `append` is what separates "Load more" from every other load: page 2 has to
   // extend the sections, not replace them.
-  const load = (params = {}, { append = false } = {}) => {
+  const load = (params = {}, { append = false, quiet = false } = {}) => {
     const seq = ++reqSeq.current;
-    setLoading(true);
+    if (!quiet) setLoading(true);
     setLoadError('');
     setLastParams(params);
     // getCached, not get. Two things come from it, and only one is caching:
@@ -109,12 +110,13 @@ export default function Cohorts() {
           setFreePerk(data.response.free_cohort || null);
         } else {
           // A refusal is not an empty list either — show what the server said.
+          if (quiet) return;
           if (!append) setCohorts([]);
           setLoadError(data.response?.message || 'The server refused the request.');
         }
       })
       .catch((err) => {
-        if (seq !== reqSeq.current) return;
+        if (seq !== reqSeq.current || quiet) return;
         if (!append) setCohorts([]);
         setLoadError(err?.response?.data?.response?.message
           || err?.message
@@ -124,6 +126,11 @@ export default function Cohorts() {
   };
 
   useEffect(() => { load({ page: 1 }); }, []);
+  useRefreshOnReturn(() => {
+    if ((lastParams.page || 1) !== 1) return;
+    invalidateGetCache('/cohorts/');
+    load(lastParams, { quiet: true });
+  });
 
   const handleSearch = (e) => {
     e.preventDefault();

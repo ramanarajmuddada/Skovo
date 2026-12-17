@@ -9,6 +9,7 @@ import { Th, Td, TableShell, LoadingRows, EmptyState, Pagination, StatusBadge, A
 import { StudentPage, FormSelect, DateRange } from '../components/ui/index.jsx';
 import { useMasters } from '../hooks/useMasters';
 import CancelRefundModal from '../components/v1/CancelRefundModal';
+import useRefreshOnReturn from '../hooks/useRefreshOnReturn';
 // UI05-010 — the whiteboard is 1.7 MB and was statically imported here, so it
 // shipped in the main bundle and every student paid for it on every visit,
 // including the ones who never open a board. It only ever renders behind a
@@ -413,9 +414,9 @@ export default function Bookings() {
   // filter's rows — same failure the Colleges list had.
   const bookingsSeq = useRef(0);
 
-  const loadBookings = useCallback((pg = 1, status = filter, pp = perPage, cls = classStatus, rg = range) => {
+  const loadBookings = useCallback((pg = 1, status = filter, pp = perPage, cls = classStatus, rg = range, quiet = false) => {
     const seq = ++bookingsSeq.current;
-    setLoading(true);
+    if (!quiet) setLoading(true);
     const params = { page: pg, per_page: pp };
     if (status) params.payment_status = status;
     if (cls) params.class_status = cls;
@@ -499,6 +500,7 @@ export default function Bookings() {
   };
 
   useEffect(() => { loadBookings(1); loadSessions(); loadInvoices(); loadMyReviews(); }, []);
+  useRefreshOnReturn(() => loadBookings(pagination.page || 1, undefined, undefined, undefined, undefined, true));
 
   // Come back to the tab (or the phone) later and the achiever may have
   // confirmed, moved or cancelled something -- pick that up without a reload.

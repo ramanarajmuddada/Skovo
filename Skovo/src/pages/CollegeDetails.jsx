@@ -292,7 +292,7 @@ function WriteReviewModal({ collegeId, onClose, onSubmitted }) {
       <form onSubmit={submit} noValidate
         className="relative bg-white shadow-2xl w-full max-w-lg overflow-hidden flex flex-col
                    h-[100dvh] max-h-[100dvh] rounded-none sm:h-auto sm:max-h-[90vh] sm:rounded-2xl"
-        style={{ paddingTop: 'env(safe-area-inset-top)' }}>
+        style={{ paddingTop: 'var(--safe-top)' }}>
         <div className="flex items-center justify-between px-4 sm:px-6 py-4 border-b border-slate-100 shrink-0">
           <h2 className="font-bold text-slate-900">Write a Review</h2>
           <button type="button" onClick={onClose} aria-label="Close"

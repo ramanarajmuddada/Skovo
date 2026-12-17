@@ -390,7 +390,7 @@ function PostsPanel({ group, onClose, onMessage, flash, onDeleted }) {
     <>
       <div className="fixed inset-0 bg-black/50 z-40" onClick={onClose} />
       <div className="fixed inset-y-0 right-0 w-full max-w-md bg-white z-50 flex flex-col shadow-2xl"
-           style={{ paddingTop: 'env(safe-area-inset-top)' }}>
+           style={{ paddingTop: 'var(--safe-top)' }}>
         <div className="flex items-center justify-between px-4 sm:px-5 py-3 sm:py-4 border-b border-slate-100">
           <div className="min-w-0 pr-2">
             <h2 className="font-bold text-slate-900 truncate">{group.name}</h2>
@@ -682,7 +682,7 @@ function MessagesPanel({ initialPeer, onClose, onToast, isProHint }) {
     <>
       <div className="fixed inset-0 bg-black/50 z-40" onClick={onClose} />
       <div className="fixed inset-y-0 right-0 w-full max-w-md bg-white z-50 flex flex-col shadow-2xl"
-           style={{ paddingTop: 'env(safe-area-inset-top)' }}>
+           style={{ paddingTop: 'var(--safe-top)' }}>
         {active ? (
           <ThreadView peer={active} onBack={() => setActive(null)} onToast={onToast} />
         ) : (

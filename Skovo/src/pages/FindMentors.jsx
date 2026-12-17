@@ -284,7 +284,7 @@ export function BookModal({ mentor, onClose, onBooked, initialOffering }) {
       <div className="absolute inset-0 bg-black/50" onClick={onClose} />
       <div className="relative bg-white shadow-2xl w-full max-w-lg overflow-hidden flex flex-col
                       h-[100dvh] max-h-[100dvh] rounded-none sm:h-auto sm:max-h-[90vh] sm:rounded-2xl"
-           style={{ paddingTop: 'env(safe-area-inset-top)' }}>
+           style={{ paddingTop: 'var(--safe-top)' }}>
         {/* Header */}
         <div className="p-4 sm:p-6 pb-4 shrink-0 flex items-start justify-between gap-3">
           <h3 className="font-bold text-slate-900 text-lg">Book a Session</h3>

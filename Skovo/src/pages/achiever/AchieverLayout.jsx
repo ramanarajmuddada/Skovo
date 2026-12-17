@@ -258,10 +258,11 @@ function UserMenu({ canProfile }) {
     <div className="relative" ref={ref}>
       <button aria-label={user?.full_name || 'Achiever'}
         onClick={() => setOpen(o => !o)}
-        className="relative w-8 h-8 rounded-full flex items-center justify-center text-white font-bold text-sm cursor-pointer hover:opacity-90 transition-opacity overflow-hidden before:absolute before:-inset-2 before:content-['']"
-        style={{ backgroundColor: 'var(--accent)' }}
+        className="app-header-icon cursor-pointer"
         title={user?.full_name || 'Achiever'}
       >
+        <span className="w-9 h-9 rounded-full overflow-hidden flex items-center justify-center text-white font-bold text-sm ring-2 ring-slate-400/30"
+          style={{ backgroundColor: 'var(--accent)' }}>
         {showPhoto ? (
           <img
             src={photoUrl}
@@ -273,6 +274,7 @@ function UserMenu({ canProfile }) {
             onError={() => setFailedPhoto(photoUrl)}
           />
         ) : initial}
+        </span>
       </button>
 
       {open && (
@@ -405,13 +407,13 @@ function AchieverNotifBell() {
 
   return (
     <div className="relative" ref={ref}>
-      <button aria-label="Notifications" onClick={handleOpen} className="relative p-2 text-slate-500 hover:text-slate-800 hover:bg-slate-100 rounded-xl transition-all before:absolute before:-inset-2 before:content-['']" title="Notifications">
-        <Bell size={18} />
+      <button aria-label="Notifications" onClick={handleOpen} className="app-header-icon text-slate-600 hover:text-slate-900 hover:bg-slate-100" title="Notifications">
+        <Bell size={21} />
         {count > 0 && (
           // A small pill at the bell's corner that grows with the number
           // (3, 12, 99+), instead of a fixed circle squeezing "9+" over the icon.
           <span aria-label={`${count} unread`}
-                className="absolute top-1 right-1 translate-x-1/3 -translate-y-1/3 min-w-[18px] h-[18px] px-1 rounded-full bg-red-600 text-white text-[10px] font-bold leading-[18px] text-center tabular-nums shadow-sm">
+                className="absolute top-2 right-2 translate-x-1/3 -translate-y-1/3 ring-2 ring-white min-w-[18px] h-[18px] px-1 rounded-full bg-red-600 text-white text-[10px] font-bold leading-[18px] text-center tabular-nums shadow-sm">
             {count > 99 ? '99+' : count}
           </span>
         )}
@@ -424,7 +426,7 @@ function AchieverNotifBell() {
         // the dark overrides already cover; only the geometry stays inline.
         <div className="bg-white border border-slate-200 rounded-2xl overflow-hidden flex flex-col"
              style={{
-               position: 'fixed', right: 8, top: 64,
+               position: 'fixed', right: 8, top: 'calc(var(--safe-top) + 64px)',
                width: 'min(280px, calc(100vw - 16px))', maxHeight: 340, zIndex: 50,
                boxShadow: '0 20px 60px rgba(0,0,0,0.15)',
              }}>
@@ -572,19 +574,19 @@ export default function AchieverLayout() {
 
       <div className="flex-1 flex flex-col overflow-hidden min-w-0">
         {/* Top header */}
-        <header className="flex items-center gap-3 px-4 bg-white border-b border-slate-200 shrink-0 shadow-sm" style={{ minHeight: 56 }}>
+        <header className="app-header bg-white border-b border-slate-200">
           <button type="button" aria-label={open ? 'Close menu' : 'Open menu'}
-            onClick={() => setOpen(o => !o)} className="lg:hidden relative text-slate-500 hover:text-slate-800 p-1.5 rounded-lg hover:bg-slate-100 transition-colors before:absolute before:-inset-2 before:content-['']">
-            {open ? <X size={19} /> : <Menu size={19} />}
+            onClick={() => setOpen(o => !o)} className="app-header-icon lg:hidden text-slate-600 hover:text-slate-900 hover:bg-slate-100">
+            {open ? <X size={22} /> : <Menu size={22} />}
           </button>
           {/* Brand only on phones. From `md` up there is room for the page
               title, and a tablet user seeing "Achiever" instead of the screen
               they are on was the visible half of the missing md: breakpoint. */}
           <div className="flex md:hidden items-center gap-2">
-            <div className="w-7 h-7 rounded-lg overflow-hidden shrink-0">
+            <div className="app-header-mark">
               <img src="/skovo-logo-blue.jpg" alt="Skovo" className="w-full h-full object-cover" />
             </div>
-            <span className="hidden min-[360px]:inline text-slate-900 font-bold text-sm">Achiever</span>
+            <span className="hidden min-[340px]:inline text-slate-900 font-extrabold tracking-tight text-[17px]">Achiever</span>
           </div>
           {/* Persistent chrome that repeats the page's own <h1>, so it stays
               visible and stays out of the heading outline. */}

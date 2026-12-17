@@ -20,6 +20,7 @@ import { Button, Skeleton, ErrorState, useToast, DateRange, FormSelect, defaultR
 import { usePagedRows } from '../../hooks/usePagedRows';
 import { Pagination } from '../../components/ui/TableComponents';
 import DemoProgress from '../../components/achiever/DemoProgress';
+import useRefreshOnReturn from '../../hooks/useRefreshOnReturn';
 
 /** Overflow menu for a cohort card.
  *
@@ -492,12 +493,14 @@ export default function AchieverCohorts() {
   const [ending, setEnding] = useState(null);
   const [feedbackCohort, setFeedbackCohort] = useState(null);
 
-  const load = useCallback(() => {
-    setLoading(true);
-    setFailed(false);
+  const load = useCallback((quiet) => {
+    if (quiet !== true) {
+      setLoading(true);
+      setFailed(false);
+    }
     achieverApi.get('/achievers/portal/cohorts')
       .then(({ data }) => {
-        if (!data.bool) { setFailed(true); return; }
+        if (!data.bool) { if (quiet !== true) setFailed(true); return; }
         const rows = data.response.cohorts || [];
         setCohorts(rows);
         reloadLifecycle?.();   // creating, cancelling or ending moves the demo count
@@ -508,9 +511,10 @@ export default function AchieverCohorts() {
           toast.info(`${c.duration_minutes || 60} minutes are done. Tap End session when the class is actually over.`);
         });
       })
-      .catch(() => setFailed(true))
+      .catch(() => { if (quiet !== true) setFailed(true); })
       .finally(() => setLoading(false));
   }, [toast, reloadLifecycle]);
+  useRefreshOnReturn(() => load(true));
 
   useEffect(() => {
     load();

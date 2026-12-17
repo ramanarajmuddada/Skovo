@@ -6,6 +6,7 @@ import {
 import { achieverApi } from '../../services/api';
 import { notifsChanged } from '../../utils/notifEvents';
 import { routeFor as achieverRouteFor, routeLabel as achieverRouteLabel } from '../../utils/achieverNotifRoute';
+import useRefreshOnReturn from '../../hooks/useRefreshOnReturn';
 import {
   PageHeader, EmptyState, ErrorState, Skeleton, useToast,
 } from '../../components/ui/index.jsx';
@@ -167,6 +168,8 @@ export default function AchieverNotifications({
   }, [fetchPage]);
 
   useEffect(() => { load(); }, [load]);
+  // Older pages the reader asked for stay; only a first page is replaced.
+  useRefreshOnReturn(() => { if (page === 1) fetchPage(1).catch(() => {}); });
   useEffect(() => {
     if (!refreshEvent) return undefined;
     window.addEventListener(refreshEvent, load);

@@ -10,6 +10,7 @@ import { useOutletContext } from 'react-router-dom';
 import { achieverApi } from '../../services/api';
 import LifecycleBanner from '../../components/achiever/LifecycleBanner';
 import { DateRange, defaultRange } from '../../components/ui/index.jsx';
+import useRefreshOnReturn from '../../hooks/useRefreshOnReturn';
 
 /* ── Palette ──────────────────────────────────────────────────────────────────
  * Slots 1–3 of the validated categorical order, assigned in fixed order and
@@ -282,6 +283,10 @@ export default function AchieverDashboard() {
     return () => { live = false; };
   }, []);
 
+  // Coming back to the app re-reads the classes and bookings.
+  const [tick, setTick] = useState(0);
+  useRefreshOnReturn(() => setTick((n) => n + 1));
+
   useEffect(() => {
     let live = true;
     Promise.all([
@@ -313,7 +318,7 @@ export default function AchieverDashboard() {
     return () => { live = false; };
     // Bookings is window-scoped now, so the range has to re-run this — otherwise
     // the counts would keep describing whichever period was loaded first.
-  }, [range.from, range.to]);
+  }, [range.from, range.to, tick]);
 
   useEffect(() => {
     // Ignore a reply that arrives after the range has moved on again — two quick
