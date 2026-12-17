@@ -183,7 +183,7 @@ export default function Cohorts() {
           value={search}
           onChange={setSearch}
           onSubmit={handleSearch}
-          placeholder="Search cohorts by name or mentor"
+          placeholder="Class or mentor"
           className="max-w-xl flex-1"
         />
         {/* Class date (IST). Empty = any time. */}

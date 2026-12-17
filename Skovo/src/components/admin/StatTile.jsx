@@ -59,7 +59,7 @@ export default function StatTile({ label, value, sub, icon: Icon, tone = 'blue',
       </div>
       {(sub || delta) && (
         <div className="mt-1.5 min-w-0">
-          {sub && <p className="text-xs text-slate-500 truncate">{sub}</p>}
+          {sub && <p className="text-xs text-slate-500 sm:truncate">{sub}</p>}
           {delta && <Delta {...delta} />}
         </div>
       )}

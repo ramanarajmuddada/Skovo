@@ -6,7 +6,7 @@ import {
   Pencil, Trash2, X, Loader2, Link as LinkIcon,
   UserCheck, PenTool, Tag, MoreHorizontal, Search, Star, MessageSquare, Video,
 } from 'lucide-react';
-import { useOutletContext } from 'react-router-dom';
+import { useLocation, useNavigate, useOutletContext } from 'react-router-dom';
 import { achieverApi } from '../../services/api';
 import CohortFormModal from './CohortFormModal';
 // UI05-010 — the whiteboard is 1.7 MB and was statically imported here, so it
@@ -483,7 +483,14 @@ export default function AchieverCohorts() {
   });
   const paged = usePagedRows(filtered);
   const enrolledTotal = cohorts.reduce((n, c) => n + Number(c.filled_seats ?? 0), 0);
-  const [modalOpen, setModalOpen] = useState(false);
+  // The dashboard's "Create cohort" shortcut lands here with the form already
+  // open. The flag is then dropped, so going back does not open it again.
+  const location = useLocation();
+  const navigate = useNavigate();
+  const [modalOpen, setModalOpen] = useState(() => Boolean(location.state?.create));
+  useEffect(() => {
+    if (location.state?.create) navigate(location.pathname, { replace: true, state: null });
+  }, [location, navigate]);
   const [editCohort, setEditCohort] = useState(null);
   const [boardCohort, setBoardCohort] = useState(null);
   const [deleting, setDeleting] = useState(null);
@@ -593,7 +600,7 @@ export default function AchieverCohorts() {
         <FeedbackModal cohort={feedbackCohort} onClose={() => setFeedbackCohort(null)} />
       )}
       <CohortFormModal
-        open={modalOpen}
+        open={modalOpen && (Boolean(editCohort) || !demosFull)}
         cohort={editCohort}
         domains={domains}
         onDomainsChange={(d) => setDomains((list) => list.some((x) => x.id === d.id) ? list : [...list, d])}

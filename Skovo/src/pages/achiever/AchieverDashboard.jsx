@@ -221,7 +221,7 @@ const STATUS_STYLE = {
 // Cohorts entry and whose route guard sends them straight back -- a shortcut to
 // a door that is locked.
 const ACTIONS = [
-  { key: 'cohorts',      label: 'Create cohort', to: '/skovo-achiever-portal/cohorts',      icon: Plus,       accent: 'text-blue-600' },
+  { key: 'cohorts',      label: 'Create cohort', to: '/skovo-achiever-portal/cohorts',      state: { create: true }, icon: Plus,       accent: 'text-blue-600' },
   { key: 'availability', label: 'Availability',  to: '/skovo-achiever-portal/availability', icon: Clock,      accent: 'text-emerald-600' },
   // v1-hidden: { key: 'courses',      label: 'Create course', to: '/skovo-achiever-portal/courses',      icon: BookOpen,   accent: 'text-violet-600' },
   { key: 'earnings',     label: 'Earnings',      to: '/skovo-achiever-portal/earnings',     icon: TrendingUp, accent: 'text-amber-600' },
@@ -413,7 +413,7 @@ export default function AchieverDashboard() {
         {shortcuts.length > 0 && (
           <div className="relative mt-4 grid grid-cols-2 sm:grid-cols-4 gap-2">
             {shortcuts.map((a) => (
-              <button key={a.label} onClick={() => navigate(a.to)}
+              <button key={a.label} onClick={() => navigate(a.to, { state: a.state })}
                       className="min-h-14 sm:min-h-11 rounded-xl border border-slate-200 px-2 sm:px-3 flex flex-col sm:flex-row items-center justify-center sm:justify-start gap-1 sm:gap-2 text-xs sm:text-sm font-semibold text-slate-700 hover:border-slate-300 hover:bg-slate-50">
                 {/* Icon over label on phones, so "Create cohort" is never cut. */}
                 <a.icon size={16} className={`${a.accent} shrink-0`} /> <span className="text-center sm:text-left leading-tight">{a.label}</span>
