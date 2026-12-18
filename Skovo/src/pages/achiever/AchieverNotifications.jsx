@@ -169,7 +169,7 @@ export default function AchieverNotifications({
 
   useEffect(() => { load(); }, [load]);
   // Older pages the reader asked for stay; only a first page is replaced.
-  useRefreshOnReturn(() => { if (page === 1) fetchPage(1).catch(() => {}); });
+  useRefreshOnReturn(() => { if (page === 1) fetchPage(1).catch(() => {}); }, ['notifications']);
   useEffect(() => {
     if (!refreshEvent) return undefined;
     window.addEventListener(refreshEvent, load);
@@ -203,7 +203,8 @@ export default function AchieverNotifications({
   // its own button for that screen, so reading notifications never jumps away.
   const openRow = (n) => {
     if (!n.is_read) markRead(n.id);
-    if (linkLabel) return;
+    // Admin: a tap only marks read (its row has a button). Achiever: a tap opens the page.
+    if (linkLabel && linkLabel !== achieverRouteLabel) return;
     const to = routeFor(n);
     if (to) navigate(to);
   };
@@ -281,7 +282,7 @@ export default function AchieverNotifications({
                   const Icon = ICONS[n.type] || Info;
                   const tint = TINTS[n.type] || 'text-slate-500 bg-slate-100';
                   const to = routeFor(n);
-                  const goes = Boolean(to) && !linkLabel;
+                  const goes = Boolean(to) && (!linkLabel || linkLabel === achieverRouteLabel);
                   const focused = focusId === String(n.id);
                   return (
                     <div key={n.id} id={`notif-${n.id}`} role="button" tabIndex={0}

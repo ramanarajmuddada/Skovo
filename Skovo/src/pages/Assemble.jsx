@@ -1,4 +1,5 @@
-﻿import React, { useEffect, useRef, useState } from 'react';
+﻿import useLive from '../hooks/useLive';
+import React, { useEffect, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { api, mediaUrl } from '../services/api';
 import CommunityChat from '../components/v1/CommunityChat';
@@ -600,6 +601,7 @@ function ThreadView({ peer, onBack, onToast }) {
     const t = setInterval(load, 8000);
     return () => clearInterval(t);
   }, [peer.id]);
+  useLive(['assemble'], load);
 
   useEffect(() => { bottomRef.current?.scrollIntoView({ behavior: 'smooth' }); }, [messages.length]);
 
@@ -726,6 +728,7 @@ function MessagesPanel({ initialPeer, onClose, onToast, isProHint }) {
       .finally(() => setLoading(false));
 
   useEffect(() => { if (!active) load(); }, [active]);
+  useLive(['assemble'], () => { if (!active) load(); });
 
   return (
     <>
@@ -842,8 +845,8 @@ export default function Assemble() {
     setTimeout(() => setToast(''), 4000);
   };
 
-  const loadGroups = (overrides = {}) => {
-    setLoadError('');
+  const loadGroups = (overrides = {}, quiet = false) => {
+    if (!quiet) setLoadError('');
     const q = overrides.query !== undefined ? overrides.query : query;
     const cat = overrides.category !== undefined ? overrides.category : category;
     const params = {};
@@ -854,12 +857,12 @@ export default function Assemble() {
         if (data.bool) {
           setGroups((data.response.groups || []).map(normalizeGroup));
           setQuota(data.response.quota || null);
-        } else {
+        } else if (!quiet) {
           setGroups([]);
           setLoadError(data.response?.message || 'Could not load communities.');
         }
       })
-      .catch(() => { setGroups([]); setLoadError('Could not load communities. Check your connection and try again.'); })
+      .catch(() => { if (!quiet) { setGroups([]); setLoadError('Could not load communities. Check your connection and try again.'); } })
       .finally(() => setLoading(false));
   };
 
@@ -867,6 +870,7 @@ export default function Assemble() {
     setLoading(true);
     loadGroups();
   }, [query, category]); // eslint-disable-line react-hooks/exhaustive-deps
+  useLive(['assemble'], () => loadGroups({}, true));
 
   // Invite link: /assemble?join=CODE (§8). Joining still counts toward the free-plan limit.
   useEffect(() => {

@@ -1,3 +1,4 @@
+import useLive from '../../hooks/useLive';
 import React, { useCallback, useEffect, useState } from 'react';
 import { useLocation } from 'react-router-dom';
 import { Tabs } from '../../components/admin/v1/AdminV1Kit';
@@ -139,8 +140,8 @@ function ContactsTab({ flash }) {
   const [saving, setSaving] = useState(false);
   const [remove, setRemove] = useState(null);
 
-  const load = useCallback(() => {
-    setLoading(true);
+  const load = useCallback((mode) => {
+    if (mode !== 'quiet') setLoading(true);        // a live refresh keeps what is on screen
     api.get('/skovo-platform-panel-admin/support/contacts', audience ? { audience } : undefined)
       .then(({ data }) => {
         if (data.bool) setRows(data.response?.contacts || []);
@@ -149,6 +150,7 @@ function ContactsTab({ flash }) {
       .catch(() => { setRows([]); flash('Could not load contacts.', false); })
       .finally(() => setLoading(false));
   }, [audience, flash]);
+  useLive(['support'], () => load('quiet'));
 
   useEffect(() => { load(); }, [load]);
 

@@ -285,7 +285,7 @@ export default function AchieverDashboard() {
 
   // Coming back to the app re-reads the classes and bookings.
   const [tick, setTick] = useState(0);
-  useRefreshOnReturn(() => setTick((n) => n + 1));
+  useRefreshOnReturn(() => setTick((n) => n + 1), ['dashboard', 'bookings', 'cohorts', 'achiever-reviews', 'achiever-payouts']);
 
   useEffect(() => {
     let live = true;

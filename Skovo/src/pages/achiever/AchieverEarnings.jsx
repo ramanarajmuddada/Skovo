@@ -1,3 +1,4 @@
+import useLive from '../../hooks/useLive';
 import React, { useEffect, useState } from 'react';
 import StatTile from '../../components/admin/StatTile';
 import { EmptyState } from '../../components/ui/TableComponents';
@@ -107,6 +108,8 @@ function PayoutsSection({ onChanged }) {
       if (!d.bool) throw new Error('payout history unavailable');
       setHistory(d.response.payouts || []);
     });
+
+  useLive(['achiever-payouts', 'payments'], () => { loadHistory().catch(() => {}); });
 
   // Fetched on demand rather than with the history: most payouts are never
   // opened, and the rows never change once the request is raised, so one fetch

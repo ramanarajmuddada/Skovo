@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react';
+import useLive from './useLive';
 
 /**
  * Calls `refresh` when the screen is looked at again after being away.
@@ -8,9 +9,10 @@ import { useEffect, useRef } from 'react';
  * still showed "End session". `refresh` should be quiet -- no skeletons, and
  * keep what is on screen if the request fails.
  */
-export default function useRefreshOnReturn(refresh) {
+export default function useRefreshOnReturn(refresh, liveTopics = []) {
   const latest = useRef(refresh);
   useEffect(() => { latest.current = refresh; });
+  useLive(liveTopics, () => latest.current());   // and when the server says these topics changed
 
   useEffect(() => {
     let hiddenAt = null;

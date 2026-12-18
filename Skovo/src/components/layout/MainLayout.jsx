@@ -20,6 +20,7 @@ import {
   UserRound,
 } from 'lucide-react';
 import { useStreakPing } from '../v1/readinessV21Hooks';
+import { useLiveConnection } from '../../hooks/useLive';
 
 const STUDENT_NAV = [
   {
@@ -439,6 +440,7 @@ function NotifBell() {
 export default function MainLayout() {
   useMobileCardTables();  // tables → cards on phones, portal-wide
   useStreakPing();        // v2.1 day streak: 30 s in the app, once a day
+  useLiveConnection();    // live updates: screens refetch when the server says data changed
   const [open, setOpen] = useState(false);
   const { user, updateUser } = useAuth();
   // First-login setup: the Journey Card, quizzes, leaderboards and opportunities

@@ -1,4 +1,5 @@
-﻿import React, { useState, useEffect } from 'react';
+﻿import useLive from '../hooks/useLive';
+import React, { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { api, mediaUrl, mediaDownloadUrl } from '../services/api';
 import { useDialogPanel } from '../components/ui/useDialogPanel';
@@ -314,9 +315,9 @@ export default function DocumentVault() {
     setUploadSeq((n) => n + 1);
   };
 
-  const load = async () => {
-    setLoading(true);
-    setError('');
+  const load = async (mode) => {
+    const quiet = mode === 'quiet';        // a live refresh: no skeleton, keep what is on screen
+    if (!quiet) { setLoading(true); setError(''); }
     try {
       const params = filter !== 'all' ? `?category=${filter}` : '';
       const { data } = await api.get(`/document-vault/${params}`);
@@ -327,18 +328,21 @@ export default function DocumentVault() {
           is_pro: data.response.is_pro, used: data.response.used,
           limit: data.response.limit, remaining: data.response.remaining,
         });
-      } else {
+      } else if (!quiet) {
         setDocs([]);
         setError(data.response?.message || 'Could not load your documents.');
       }
     } catch {
-      setDocs([]);
-      setError('Could not reach the server. Check your connection and try again.');
+      if (!quiet) {
+        setDocs([]);
+        setError('Could not reach the server. Check your connection and try again.');
+      }
     }
     setLoading(false);
   };
 
   useEffect(() => { load(); }, [filter]); // eslint-disable-line react-hooks/exhaustive-deps
+  useLive(['document-vault'], () => load('quiet'));
 
   const openAdd = (category = '') => {
     setEditId(null); setEditOrig(null); setForm({ ...EMPTY, category });

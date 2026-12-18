@@ -521,7 +521,7 @@ export default function AchieverCohorts() {
       .catch(() => { if (quiet !== true) setFailed(true); })
       .finally(() => setLoading(false));
   }, [toast, reloadLifecycle]);
-  useRefreshOnReturn(() => load(true));
+  useRefreshOnReturn(() => load(true), ['cohorts', 'bookings']);
 
   useEffect(() => {
     load();

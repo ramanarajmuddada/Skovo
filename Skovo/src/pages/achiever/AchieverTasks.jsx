@@ -1,3 +1,4 @@
+import useLive from '../../hooks/useLive';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import StatTile from '../../components/admin/StatTile';
@@ -654,12 +655,12 @@ export default function AchieverTasks() {
   const [quizTask, setQuizTask] = useState(null);
   const toast = useToast();
 
-  const load = useCallback(() => {
-    setLoading(true);
-    setFailed(false);
+  const load = useCallback((mode) => {
+    const quiet = mode === 'quiet';        // a live refresh: no skeleton, keep what is on screen
+    if (!quiet) { setLoading(true); setFailed(false); }
     achieverApi.get('/achievers/portal/tasks')
       .then(({ data }) => {
-        if (!data.bool) { setFailed(true); return; }
+        if (!data.bool) { if (!quiet) setFailed(true); return; }
         setTasks(data.response.tasks || []);
         // The cohort list rides along with the tasks so the create dialog can
         // open on an empty screen without a second request.
@@ -667,9 +668,10 @@ export default function AchieverTasks() {
       })
       // A failed request is not "no tasks" — the retry belongs here, not an
       // invitation to create a first task when there may already be twenty.
-      .catch(() => setFailed(true))
+      .catch(() => { if (!quiet) setFailed(true); })
       .finally(() => setLoading(false));
   }, []);
+  useLive(['tasks', 'cohorts', 'readiness'], () => load('quiet'));
 
   // Fetch on mount. The rule targets cascading renders from synchronous
   // setState; `load` sets state inside an awaited callback, and it is the

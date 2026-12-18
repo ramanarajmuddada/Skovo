@@ -1,3 +1,4 @@
+import useLive from '../hooks/useLive';
 import React, { useEffect, useState, useCallback } from 'react';
 import { api } from '../services/api';
 import { useDialogPanel } from '../components/ui/useDialogPanel';
@@ -316,15 +317,16 @@ export default function Tasks() {
 
   const showToast = (msg, ok = true) => { setToast({ msg, ok }); setTimeout(() => setToast(null), 3000); };
 
-  const load = useCallback(() => {
-    setLoading(true);
-    setLoadError('');
+  const load = useCallback((mode) => {
+    const quiet = mode === 'quiet';        // a live refresh: no skeleton, keep what is on screen
+    if (!quiet) { setLoading(true); setLoadError(''); }
     api.get('/tasks/')
       .then(({ data }) => {
         if (data.bool) setTasks(data.response.tasks || []);
-        else setLoadError(data.response?.message || 'The server refused the request.');
+        else if (!quiet) setLoadError(data.response?.message || 'The server refused the request.');
       })
       .catch((err) => {
+        if (quiet) return;
         setLoadError(err?.response?.data?.response?.message
           || err?.message
           || 'The request failed. Check your connection and try again.');
@@ -333,6 +335,7 @@ export default function Tasks() {
   }, []);
 
   useEffect(() => { load(); }, []);
+  useLive(['tasks', 'cohorts'], () => load('quiet'));
 
   const handleSaved = () => {
     showToast('Submission saved');

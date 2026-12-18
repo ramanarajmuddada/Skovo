@@ -1,3 +1,4 @@
+import useLive from '../hooks/useLive';
 import React, { useEffect, useState, useCallback } from 'react';
 import { Link } from 'react-router-dom';
 import {
@@ -165,6 +166,7 @@ export default function PaymentHistory() {
       setLoading(false);
     }
   }, []);
+  useLive(['payments', 'billing', 'subscription'], load);
 
   // Fetch on mount. The rule flags setState inside an effect, but loading data
   // for a screen is exactly what an effect is for, and the codebase already

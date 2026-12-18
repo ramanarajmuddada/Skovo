@@ -1,3 +1,4 @@
+import useLive from '../hooks/useLive';
 import React, { useEffect, useState, useCallback } from 'react';
 import {
   BookOpen, Search, IndianRupee, Clock, Users, Lock, Play,
@@ -571,8 +572,8 @@ export default function Courses() {
   const [page,     setPage]     = useState(1);
   const [perPage,  setPerPage]  = useState(10);
 
-  const load = useCallback(() => {
-    setLoading(true);
+  const load = useCallback((mode) => {
+    if (mode !== 'quiet') setLoading(true);        // a live refresh keeps what is on screen
     api.get('/courses/')
       .then(({ data }) => {
         if (data.bool) {
@@ -586,6 +587,7 @@ export default function Courses() {
   }, []);
 
   useEffect(() => { load(); }, [load]);
+  useLive(['courses'], () => load('quiet'));
 
   const filtered = courses.filter(c => {
     const q = search.toLowerCase();

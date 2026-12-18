@@ -1,3 +1,4 @@
+import useLive from '../../hooks/useLive';
 import React, { useEffect, useState, useCallback, useRef } from 'react';
 import { adminApi as api } from '../../services/api';
 import { BookOpen, X, Calendar, Users, IndianRupee, ChevronDown, Check, Type, Link2, AlignLeft, AlertCircle, Clock, Image, List, Layers, Eye, Star, MessageSquare } from 'lucide-react';
@@ -236,8 +237,8 @@ export default function AdminCohorts() {
 
   // fetch only the 2 types this page needs — not all 26
 
-  const load = useCallback((p = 1, pp = 20) => {
-    setLoading(true);
+  const load = useCallback((p = 1, pp = 20, quiet = false) => {
+    if (!quiet) setLoading(true);        // a live refresh keeps what is on screen
     const { status: st, q, kind: k, achiever_id: aid, from, to } = filt.current;
     api.get('/skovo-platform-panel-admin/cohorts', { page: p, per_page: pp, ...(st && { status: st }), ...(q && { search: q }), ...(k && { kind: k }), ...(aid && { achiever_id: aid }),
                                                       ...(from && { date_from: from }), ...(to && { date_to: to }) })
@@ -251,6 +252,8 @@ export default function AdminCohorts() {
       })
       .catch(() => {}).finally(() => setLoading(false));
   }, []);
+
+  useLive(['cohorts', 'bookings'], () => load(page, perPage, true));
 
   useEffect(() => {
     load(1);

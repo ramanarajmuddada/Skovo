@@ -1,3 +1,4 @@
+import useLive from '../../hooks/useLive';
 import React, { useEffect, useState } from 'react';
 import { adminApi as api } from '../../services/api';
 import { Link } from 'react-router-dom';
@@ -135,6 +136,9 @@ export default function AdminDashboard() {
     const t = RANGE_PRESETS[0];
     return { from: t.from(), to: t.to() };
   });
+  const [liveTick, setLiveTick] = useState(0);
+  useLive(['dashboard', 'users', 'cohorts', 'bookings', 'payments', 'support', 'colleges', 'achiever', 'achiever-application', 'tasks'],
+          () => setLiveTick((n) => n + 1));
   const preset = RANGE_PRESETS.find((p) => p.from() === range.from && p.to() === range.to);
 
   useEffect(() => {
@@ -143,7 +147,7 @@ export default function AdminDashboard() {
       .then(({ data }) => { if (live && data?.bool) setSummary(data.response); })
       .catch(() => {});
     return () => { live = false; };
-  }, [range.from, range.to]);
+  }, [range.from, range.to, liveTick]);
 
   // The same-length period just before, so each "Today" tile can say whether
   // things went up or down. Only its `today` block is used.
@@ -156,7 +160,7 @@ export default function AdminDashboard() {
       .catch(() => {});
     return () => { live = false; };
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [prevRange.from, prevRange.to]);
+  }, [prevRange.from, prevRange.to, liveTick]);
   const prevToday = prev?.key === `${prevRange.from}|${prevRange.to}` ? prev.today : null;
   const vsLabel = preset?.label === 'Today' ? 'yesterday' : `previous ${spanDays(range)} days`;
   const admin = (() => { try { return JSON.parse(localStorage.getItem('admin_user') || '{}'); } catch { return {}; } })();
@@ -178,14 +182,14 @@ export default function AdminDashboard() {
       .then(({ data }) => { if (live && data?.bool) setSignups(data.response); })
       .catch(() => {});
     return () => { live = false; };
-  }, [range.from, range.to, page, perPage]);
+  }, [range.from, range.to, page, perPage, liveTick]);
 
   useEffect(() => {
     api.get('/skovo-platform-panel-admin/stats')
       .then(({ data }) => { if (data.bool) setStats(data.response); })
       .catch(() => {})
       .finally(() => setLoading(false));
-  }, []);
+  }, [liveTick]);
 
   if (loading) return (
     <div className="p-4 sm:p-6 space-y-6">

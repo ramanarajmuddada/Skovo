@@ -1,3 +1,4 @@
+import useLive from '../../hooks/useLive';
 import React, { useCallback, useEffect, useState } from 'react';
 import { adminApi as api } from '../../services/api';
 import { Button, Input, Modal, Textarea, FormSelect } from '../../components/ui/index.jsx';
@@ -115,6 +116,7 @@ export default function AdminCollegeRequests() {
   }, []);
 
   useEffect(() => { load(status); }, [status, load]);
+  useLive(['colleges', 'notifications'], () => load(status));
 
   const done = (message) => {
     setApproving(null); setRejecting(null);

@@ -122,6 +122,7 @@ class InitApp:
             # ── Realtime whiteboard (Socket.IO) ─────────────────────────────────
             from portal.whiteboard_socket import socketio
             from portal import community_socket  # noqa: F401  (registers community chat events)
+            from portal import live_socket  # noqa: F401  (live data updates)
             socketio.init_app(APP)
             APP.socketio = socketio
             APP.logger.info("Socket.IO initialized (whiteboard, community chat)")
@@ -225,6 +226,21 @@ class InitApp:
             @APP.before_request
             def attach_request_id():
                 g.request_id = request.headers.get('X-Request-ID') or str(uuid.uuid4())
+
+            # ── Live updates: after a successful write, tell open apps what changed ──
+            @APP.after_request
+            def push_live_update(response):
+                try:
+                    if request.method in ('POST', 'PUT', 'PATCH', 'DELETE') and 200 <= response.status_code < 300:
+                        from flask_jwt_extended import verify_jwt_in_request, get_jwt, get_jwt_identity
+                        from portal.helpers import live
+                        verify_jwt_in_request(optional=True)
+                        claims = get_jwt() or {}
+                        actor = get_jwt_identity()
+                        live.after_write(request.path, str(actor) if actor else None, claims.get('role'))
+                except Exception:
+                    pass
+                return response
 
             @APP.after_request
             def add_request_id_header(response):

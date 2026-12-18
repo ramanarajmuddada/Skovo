@@ -1,3 +1,4 @@
+import useLive from './useLive';
 import { useEffect, useState, useCallback, useRef } from 'react';
 // achieverApi, not api: they read different tokens from localStorage
 // (achiever_access_token vs access_token), and this endpoint is behind
@@ -58,6 +59,7 @@ export function useAchieverLifecycle() {
   // unmount case the rule exists to prevent.
   // eslint-disable-next-line react-hooks/set-state-in-effect
   useEffect(() => { void load(); }, [load]);
+  useLive(['achiever', 'achiever-application', 'notifications'], load);
 
   const state = data?.state || 'pending';
 

@@ -7,6 +7,8 @@ const ROUTE_OF = {
   cohort: `${BASE}/cohorts`,
   payout: `${BASE}/earnings`, earning: `${BASE}/earnings`, refund: `${BASE}/earnings`,
   task: `${BASE}/tasks`, submission: `${BASE}/review-queue`,
+  review: `${BASE}/reviews`, cohort_review: `${BASE}/reviews`, task_submission: `${BASE}/review-queue`,
+  achiever_application: `${BASE}/application`, achiever_document: `${BASE}/application`,
   strike: BASE, support_issue: `${BASE}/support`, referral: `${BASE}/referrals`,
 };
 
@@ -31,6 +33,7 @@ const LABEL_OF = {
   [`${BASE}/earnings`]: 'Open earnings',
   [`${BASE}/tasks`]: 'Open tasks',
   [`${BASE}/review-queue`]: 'Open review queue',
+  [`${BASE}/reviews`]: 'Open reviews',
   [BASE]: 'Open dashboard',
   [`${BASE}/support`]: 'Open support',
   [`${BASE}/referrals`]: 'Open Refer & Earn',

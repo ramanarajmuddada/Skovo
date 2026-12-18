@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { CheckCircle2, ChevronRight, Plus, Trash2 } from 'lucide-react';
 import { api } from '../../services/api';
 import { Card, Modal, useToast } from '../ui/index.jsx';
+import useLive from '../../hooks/useLive';
 import FormSelect from '../ui/FormSelect';
 
 /* Readiness v2.1 — the tasks a student does inside the app.
@@ -60,6 +61,7 @@ export default function ReadinessTasks({ onChanged }) {
     api.get('/readiness/v21/tasks').then(({ data: d }) => d?.bool && setData(d.response)).catch(() => {});
   }, []);
   useEffect(() => { load(); }, [load]);
+  useLive(['readiness'], load);
 
   if (!data?.tasks?.length) return null;
   const { meta } = data;

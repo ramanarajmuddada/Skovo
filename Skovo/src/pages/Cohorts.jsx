@@ -130,7 +130,7 @@ export default function Cohorts() {
     if ((lastParams.page || 1) !== 1) return;
     invalidateGetCache('/cohorts/');
     load(lastParams, { quiet: true });
-  });
+  }, ['cohorts', 'bookings']);
 
   const handleSearch = (e) => {
     e.preventDefault();

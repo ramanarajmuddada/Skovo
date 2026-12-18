@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import useLive from '../hooks/useLive';
 
 /**
  * Keeps every notification bell in step with what the reader just did.
@@ -53,6 +54,8 @@ export function useUnreadCount(client) {
       window.removeEventListener('focus', onVisible);
     };
   }, [refresh]);
+
+  useLive(['notifications'], refresh);   // a new notification moves the badge at once
 
   return [count, setCount, refresh];
 }

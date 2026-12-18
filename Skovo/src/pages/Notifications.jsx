@@ -140,7 +140,7 @@ export default function Notifications() {
     api.get('/notifications/')
       .then(({ data }) => { if (data.bool) { setNotifs(data.response.notifications || []); setLoadError(''); } })
       .catch(() => {});
-  });
+  }, ['notifications']);
 
   const markRead = async (id) => {
     try {

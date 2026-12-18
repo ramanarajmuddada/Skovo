@@ -1,5 +1,6 @@
 import useMobileCardTables from '../../hooks/useMobileCardTables';
 ﻿import React, { useState, useRef, useEffect } from 'react';
+import { useLiveConnection } from '../../hooks/useLive';
 import { Outlet, NavLink, useNavigate, useLocation } from 'react-router-dom';
 import { adminApi } from '../../services/api';
 import PageTransition from '../../components/ui/PageTransition';
@@ -478,6 +479,7 @@ function UserMenu({ user }) {
 
 export default function AdminLayout() {
   useMobileCardTables();  // tables → cards on phones, portal-wide
+  useLiveConnection();    // live updates: screens refetch when the server says data changed
   const [open, setOpen] = useState(false);
   const user = (() => { try { return JSON.parse(localStorage.getItem('admin_user') || '{}'); } catch { return {}; } })();
   const location = useLocation();

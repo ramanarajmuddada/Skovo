@@ -1,3 +1,4 @@
+import useLive from '../../hooks/useLive';
 import React, { useEffect, useState, useCallback, useMemo } from 'react';
 import DateTimePicker from '../../components/ui/DateTimePicker';
 import {
@@ -378,6 +379,7 @@ export default function AdminAchieverLifecycle() {
       setLoading(false);
     }
   }, [filter]);
+  useLive(['achiever', 'achiever-application', 'notifications'], load);
 
   // set-state-in-effect fires on any effect that can reach setState, which
   // includes fetch-on-mount. State here is set inside an awaited callback,

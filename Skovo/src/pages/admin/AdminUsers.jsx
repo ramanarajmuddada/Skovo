@@ -5,6 +5,7 @@
  * (sp_admin_students_page), so the list stays fast at any size. Filters live
  * in the URL: a filtered list can be bookmarked, shared or reloaded.
  */
+import useLive from '../../hooks/useLive';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { Users, Search, Flame, X, UserX, UserCheck, Eye, SlidersHorizontal, UserPlus, Activity, Ban } from 'lucide-react';
@@ -85,6 +86,7 @@ export default function AdminUsers() {
   const [page, setPage] = useState(1);
   const [perPage, setPerPage] = useState(20);
   const [tick, setTick] = useState(0);              // bump to reload after a change
+  useLive(['users'], () => setTick((n) => n + 1));  // a new signup shows up without a refresh
   const [res, setRes] = useState({ key: null, users: [], pages: 1, total: 0 });
   const [query, setQuery] = useState(f.q);
   const [showFilters, setShowFilters] = useState(false);   // phones only; always open from sm

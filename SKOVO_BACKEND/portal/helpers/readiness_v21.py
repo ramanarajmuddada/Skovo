@@ -22,6 +22,7 @@ import logging
 import uuid
 
 from portal.helpers.sp import call_proc, call_proc_one
+from portal.helpers import live
 
 logger = logging.getLogger("skovo")
 
@@ -283,6 +284,7 @@ def award(user_id, action_key, ref_id, *, mark=None, source='app', actor_id=None
             return {'result': 'duplicate'}
     recompute_card(card['id'])
     refresh_index(user_id, s)
+    live.defer_user(user_id, ['readiness', 'dashboard'])
     result = 'split' if applied and saved else ('saved' if saved else 'applied')
     return {'result': result, 'applied': applied, 'saved': saved,
             'release_at': release.isoformat() if saved and release else None, 'pillar': pillar}

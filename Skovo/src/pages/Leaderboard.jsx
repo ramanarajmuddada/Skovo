@@ -1,3 +1,4 @@
+import useLive from '../hooks/useLive';
 import React, { useCallback, useEffect, useState } from 'react';
 import { Trophy, Flame, Shield, Crown, Users, UserPlus, UserCheck, Award, EyeOff } from 'lucide-react';
 import { Tabs } from '../components/admin/v1/AdminV1Kit';
@@ -130,6 +131,7 @@ function LegacyLeaderboard() {
       .catch(() => setD({ error: 'Could not load.' }));
   }, [tab, scope, period, branch]);
   useEffect(() => { load(); }, [load]);
+  useLive(['gamification', 'engagement', 'readiness'], load);
 
   let body = <p className="text-sm text-slate-400">Loading…</p>;
   if (d?.error) body = <p className="text-sm text-red-600 p-2">{d.error}</p>;

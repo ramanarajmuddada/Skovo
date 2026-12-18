@@ -26,6 +26,11 @@ def notify_user(user_id, title, body, type='system', reference_type=None, refere
             0, None, None, None,
         )
         db.session.commit()
+        try:
+            from portal.helpers import live
+            live.on_notification(str(user_id), reference_type)
+        except Exception:
+            pass
 
         # Best-effort multichannel push for high-value notifications.
         if type in _MULTICHANNEL_TYPES and (

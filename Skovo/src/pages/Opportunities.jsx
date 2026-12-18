@@ -1,3 +1,4 @@
+import useLive from '../hooks/useLive';
 import React, { useEffect, useRef, useState } from 'react';
 import { api, invalidateGetCache } from '../services/api';
 import { useMasters } from '../hooks/useMasters';
@@ -345,6 +346,13 @@ export default function Opportunities() {
     setForYouState(data.response.for_you || null);
     setIsPro(!!data.response.is_pro);
   };
+
+  // Live: a new or changed opportunity refreshes the list that is on screen.
+  useLive(['opportunities'], () => {
+    invalidateGetCache('/opportunities/');
+    const q = { page, per_page: perPage, ...(type !== 'all' ? { type } : {}), ...(forYou ? { for_you: 1 } : {}), ...(query ? { search: query } : {}) };
+    api.get('/opportunities/', q).then(({ data }) => applyList(data)).catch(() => {});   // quiet: no skeleton
+  });
 
   const fetchOpps = (params = {}) => {
     const seq = ++reqSeq.current;

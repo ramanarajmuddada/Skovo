@@ -1,3 +1,4 @@
+import useLive from '../../hooks/useLive';
 import React, { useCallback, useEffect, useState } from 'react';
 import { Star, MessageSquare } from 'lucide-react';
 import { achieverApi } from '../../services/api';
@@ -29,6 +30,7 @@ export default function AchieverReviews() {
       .catch(() => setFailed(true));
   }, []);
   useEffect(() => { load(); }, [load]);
+  useLive(['achiever-reviews'], load);
 
   return (
     <div className="space-y-5">

@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { Bell } from 'lucide-react';
 import { adminApi } from '../../services/api';
+import useLive from '../../hooks/useLive';
 import { NOTIFS_READ, NOTIFS_NEW } from '../../utils/adminNotifRoute';
 
 const PAGE = '/skovo-platform-panel-admin/notifications';
@@ -33,6 +34,8 @@ export default function AdminNotifBell() {
       })
       .catch(() => {});   // the badge keeps its last value until the next poll
   }, []);
+
+  useLive(['notifications'], refresh);   // pushed by the server the moment one arrives
 
   // On every screen change, every 30 seconds, and when the tab is looked at again.
   useEffect(() => { refresh(); }, [refresh, pathname]);

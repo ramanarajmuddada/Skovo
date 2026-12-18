@@ -770,7 +770,7 @@ function CohortEnrollmentsTab() {
       .catch(() => { if (quiet !== true) setFailed(true); })
       .finally(() => setLoading(false));
   }, [range.from, range.to, filter, q, page, perPage]);
-  useRefreshOnReturn(() => load(true));
+  useRefreshOnReturn(() => load(true), ['bookings', 'cohorts']);
 
   useEffect(() => {
     const id = setTimeout(load, q ? 300 : 0);
@@ -1047,7 +1047,7 @@ export default function AchieverBookings() {
       .catch(() => { if (quiet !== true) setFailed(true); })
       .finally(() => setLoading(false));
   }, [win.from, win.to, q]);
-  useRefreshOnReturn(() => load(true));
+  useRefreshOnReturn(() => load(true), ['bookings', 'cohorts']);
 
   useEffect(() => {
     const id = setTimeout(load, q ? 300 : 0);

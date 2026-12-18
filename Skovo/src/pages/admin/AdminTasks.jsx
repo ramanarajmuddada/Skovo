@@ -1,3 +1,4 @@
+import useLive from '../../hooks/useLive';
 import React, { useEffect, useState, useCallback } from 'react';
 import DateTimePicker from '../../components/ui/DateTimePicker';
 import StatTile from '../../components/admin/StatTile';
@@ -524,8 +525,8 @@ export default function AdminTasks() {
 
   const showToast = (msg, ok = true) => { setToast({ msg, ok }); setTimeout(() => setToast(null), 3500); };
 
-  const load = useCallback((pg = page, pp = perPage) => {
-    setLoading(true);
+  const load = useCallback((pg = page, pp = perPage, quiet = false) => {
+    if (!quiet) setLoading(true);        // a live refresh keeps what is on screen
     api.get('/skovo-platform-panel-admin/tasks', { page: pg, per_page: pp })
       .then(({ data }) => {
         if (data.bool) { setTasks(data.response.tasks || []); setPagination(data.pagination || {}); }
@@ -533,6 +534,7 @@ export default function AdminTasks() {
       .catch(() => {})
       .finally(() => setLoading(false));
   }, [page, perPage]);
+  useLive(['tasks', 'cohorts'], () => load(page, perPage, true));
 
   useEffect(() => {
     load(1, perPage);

@@ -6,6 +6,7 @@ import CohortCard from '../components/cohorts/CohortCard';
 import TodayPanel from '../components/v1/TodayPanel';
 import SetGoalCard from '../components/v1/SetGoalCard';
 import CohortDetailsSlideover from '../components/cohorts/CohortDetailsSlideover';
+import useLive from '../hooks/useLive';
 import { Card, SectionTitle, StatCard, SkeletonCard, Button, StudentPage } from '../components/ui/index.jsx';
 import { TrendingUp, Users, CheckCircle, Star, ArrowRight, Lock, Zap, Crown, ChevronRight, GraduationCap, Briefcase, MessageSquare, Target } from 'lucide-react';
 
@@ -111,6 +112,8 @@ export default function Dashboard() {
     ]),
     [],
   );
+
+  useLive(['dashboard', 'readiness', 'notifications', 'cohorts', 'bookings', 'tasks'], loadDashboard);
 
   useEffect(() => {
     loadDashboard().finally(() => setLoading(false));

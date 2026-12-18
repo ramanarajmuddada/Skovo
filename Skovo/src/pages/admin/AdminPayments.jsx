@@ -1,3 +1,4 @@
+import useLive from '../../hooks/useLive';
 import React, { useEffect, useState, useCallback } from 'react';
 import { useLocation } from 'react-router-dom';
 import MoneySummary from '../../components/admin/MoneySummary';
@@ -68,8 +69,8 @@ export default function AdminPayments() {
   const [pagination, setPagination] = useState({ total: 0, pages: 1, page: 1 });
   const [perPage,    setPerPage]    = useState(20);
 
-  const load = useCallback((page = 1, status = filter, pp = perPage) => {
-    setLoading(true);
+  const load = useCallback((page = 1, status = filter, pp = perPage, quiet = false) => {
+    if (!quiet) setLoading(true);        // a live refresh keeps what is on screen
     const params = { page, per_page: pp };
     if (status) params.status = status;
     api.get('/skovo-platform-panel-admin/payments', params)
@@ -85,6 +86,7 @@ export default function AdminPayments() {
   }, [filter, perPage]);
 
   useEffect(() => { load(1); }, []);
+  useLive(['payments', 'billing', 'subscription', 'achiever-payouts'], () => load(pagination.page || 1, filter, perPage, true));
 
   const fmt = (iso) => iso
     ? new Date(iso).toLocaleDateString('en-IN', { dateStyle: 'medium' })

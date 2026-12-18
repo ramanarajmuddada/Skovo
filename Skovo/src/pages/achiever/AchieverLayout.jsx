@@ -1,6 +1,7 @@
 import useMobileCardTables from '../../hooks/useMobileCardTables';
 import { goHomeAfterSignOut } from '../../utils/signOut';
 import React, { useState, useRef, useEffect } from 'react';
+import { useLiveConnection } from '../../hooks/useLive';
 import { Outlet, NavLink, useNavigate, useLocation, Navigate } from 'react-router-dom';
 import PageTransition from '../../components/ui/PageTransition';
 import { useTheme } from '../../context/ThemeContext';
@@ -461,6 +462,7 @@ function AchieverNotifBell() {
 
 export default function AchieverLayout() {
   useMobileCardTables();  // tables → cards on phones, portal-wide
+  useLiveConnection();    // live updates: screens refetch when the server says data changed
   // One lifecycle fetch for the whole portal. Screens read it from the
   // Outlet context, so the sidebar's locks and a page's own gating can
   // never disagree about what state the achiever is in.

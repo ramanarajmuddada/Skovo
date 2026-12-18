@@ -500,7 +500,7 @@ export default function Bookings() {
   };
 
   useEffect(() => { loadBookings(1); loadSessions(); loadInvoices(); loadMyReviews(); }, []);
-  useRefreshOnReturn(() => loadBookings(pagination.page || 1, undefined, undefined, undefined, undefined, true));
+  useRefreshOnReturn(() => loadBookings(pagination.page || 1, undefined, undefined, undefined, undefined, true), ['bookings', 'cohorts']);
 
   // Come back to the tab (or the phone) later and the achiever may have
   // confirmed, moved or cancelled something -- pick that up without a reload.
