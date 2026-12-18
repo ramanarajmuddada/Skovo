@@ -5,6 +5,7 @@ import {
 import { api } from '../../services/api';
 import { Card, PageHeader, StudentPage, Modal, useToast, ToastProvider } from '../ui/index.jsx';
 import FormSelect from '../ui/FormSelect';
+import ReadinessTasks from './ReadinessTasks';
 
 /* Readiness Score Playbook v2.1 — the student's side.
    Readiness = checked proof on the current Journey Card (70 earned + 30 completion).
@@ -76,6 +77,7 @@ function ReadinessScreen() {
           <Pillars pillars={c.pillars} />
           {streak && <StreakCard s={streak} onPause={pause} />}
           {plan && <WeeklyPlan plan={plan} />}
+          <ReadinessTasks onChanged={load} />
           <NextActions items={score.next_actions} onProof={() => setProofOpen(true)} onResult={() => setResultOpen(true)}
                        showResult={c.completion_status !== 'awarded'} isSkill={c.card_type === 'skill'} />
           <Requests rows={requests} />

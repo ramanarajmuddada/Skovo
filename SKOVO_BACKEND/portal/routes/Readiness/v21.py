@@ -11,6 +11,10 @@ POST /readiness/v21/streak/open          called after 30 s in the app, once a da
 POST /readiness/v21/streak/pause         spend a pause token (21 days)
 GET  /readiness/v21/weekly-plan          this week's 3 actions
 GET  /readiness/v21/leaderboard          ?board=weekly|city|streak|readiness&card=&city=
+GET  /readiness/v21/tasks                in-app tasks for the current card, and what is done
+POST /readiness/v21/tasks/<name>         one in-app task (interest, readiness-part, goal, domain, exam-roadmap, shortlist,
+                                         skill-roadmap, skill-roadmap-done, career-plan, portfolio)
+POST /readiness/v21/quiz/start|submit    stream explorer, skill quiz, skill test, advanced skill test
 """
 from portal.helpers.error_capture import capture_error
 from flask import jsonify, request
@@ -20,6 +24,7 @@ from portal.models import db
 from portal.helpers.sp import call_proc, call_proc_one
 from portal.helpers import readiness_v21 as rv
 from portal.helpers import streak_points as spx
+from portal.helpers import readiness_v21_tasks as tk
 from . import ns, logger
 
 MESSAGES = {
@@ -220,3 +225,71 @@ class V21Leaderboard(Resource):
             return _ok(data)
         except Exception as e:
             return _err('GET /readiness/v21/leaderboard', e)
+
+
+# -- in-app tasks ------------------------------------------------------------
+
+def _run(where, fn):
+    """Run one task; a TaskError is the student's to fix, anything else is a 500."""
+    try:
+        out = fn()
+        db.session.commit()
+        return _ok({**out, 'message': out.get('message') or 'Saved.'})
+    except tk.TaskError as e:
+        db.session.rollback()
+        return _bad(str(e))
+    except Exception as e:
+        return _err(where, e)
+
+
+@ns.route('/v21/tasks')
+class V21Tasks(Resource):
+    @jwt_required()
+    def get(self):
+        try:
+            data = tk.catalogue(get_jwt_identity())
+            db.session.commit()
+            return _ok(data)
+        except Exception as e:
+            return _err('GET /readiness/v21/tasks', e)
+
+
+@ns.route('/v21/tasks/<string:name>')
+class V21TaskDo(Resource):
+    @jwt_required()
+    def post(self, name):
+        me = get_jwt_identity()
+        d = request.get_json(silent=True) or {}
+        jobs = {
+            'interest': lambda: tk.submit_interest(me, d.get('answers')),
+            'readiness-part': lambda: tk.submit_readiness_part(me, d.get('part'), d.get('answers')),
+            'goal': lambda: tk.submit_goal(me, d.get('goal_type'), d.get('target'), d.get('why')),
+            'domain': lambda: tk.submit_domain(me, d.get('domain')),
+            'exam-roadmap': lambda: tk.submit_exam_roadmap(me, d.get('exam'), d.get('milestones')),
+            'shortlist': lambda: tk.submit_shortlist(me, d.get('colleges')),
+            'skill-roadmap': lambda: tk.submit_skill_roadmap(me, d.get('domain'), d.get('milestones')),
+            'skill-roadmap-done': lambda: tk.finish_milestone(me, d.get('index')),
+            'career-plan': lambda: tk.submit_career_plan(me, d.get('roles'), d.get('employers')),
+            'portfolio': lambda: tk.claim_portfolio(me),
+        }
+        if name not in jobs:
+            return _bad('Unknown task.', 404)
+        return _run(f'POST /readiness/v21/tasks/{name}', jobs[name])
+
+
+@ns.route('/v21/quiz/start')
+class V21QuizStart(Resource):
+    @jwt_required()
+    def post(self):
+        d = request.get_json(silent=True) or {}
+        me = get_jwt_identity()
+        return _run('POST /readiness/v21/quiz/start', lambda: tk.start_quiz(me, d.get('kind'), d.get('key')))
+
+
+@ns.route('/v21/quiz/submit')
+class V21QuizSubmit(Resource):
+    @jwt_required()
+    def post(self):
+        d = request.get_json(silent=True) or {}
+        me = get_jwt_identity()
+        return _run('POST /readiness/v21/quiz/submit', lambda: tk.submit_quiz(me, d.get('attempt_id'), d.get('answers')))
