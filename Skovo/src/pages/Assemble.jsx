@@ -1,6 +1,6 @@
 ﻿import React, { useEffect, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { api } from '../services/api';
+import { api, mediaUrl } from '../services/api';
 import CommunityChat from '../components/v1/CommunityChat';
 import { useAuth } from '../context/AuthContext.jsx';
 import { Card, PageHeader, Badge, Toast, EmptyState, Avatar, Modal, Input, Textarea, Button, FormSelect, SearchBar, StudentPage } from '../components/ui/index.jsx';
@@ -8,7 +8,7 @@ import { LoadError } from '../components/ui/TableComponents';
 import { useMasters } from '../hooks/useMasters';
 import ProUpgradeBanner, { TakeProLink } from '../components/ProUpgradeBanner.jsx';
 import { fieldErrors, assembleCommunity, assembleMessage } from '../schemas/student';
-import { Users, MessageSquare, Heart, Send, X, Mail, ChevronLeft, Ban, Flag, Lock, Pin, Plus, Type, Layers, ShieldCheck, Trash2 } from 'lucide-react';
+import { Users, MessageSquare, Heart, Send, X, Mail, ChevronLeft, Ban, Flag, Lock, Pin, Plus, Type, Layers, ShieldCheck, Trash2, Paperclip, Loader2 } from 'lucide-react';
 
 /* ── Create a community ──────────────────────────────────────────────────────
    Free members can be in three communities; creating one puts you in it, so it
@@ -324,6 +324,9 @@ function PostsPanel({ group, onClose, onMessage, flash, onDeleted }) {
   const [content, setContent] = useState('');
   const [posting, setPosting] = useState(false);
   const [postErr, setPostErr] = useState('');
+  const [media, setMedia] = useState(null);          // { url, name } attached to the next post
+  const [uploading, setUploading] = useState(false);
+  const fileRef = useRef(null);
   const [tab, setTab] = useState(group.is_member ? 'chat' : 'posts');
   const isOwner = group.my_role === 'owner';
 
@@ -346,9 +349,29 @@ function PostsPanel({ group, onClose, onMessage, flash, onDeleted }) {
     } catch { flash?.('Could not delete that post.', 'error'); }
   };
 
+  const pickFile = async (e) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    if (file.size > 10 * 1024 * 1024) { setPostErr('File is over 10 MB.'); return; }
+    setUploading(true); setPostErr('');
+    try {
+      const fd = new FormData();
+      fd.append('file', file);
+      const up = await api.upload('/upload/', fd);
+      if (!up.data.bool) throw new Error(up.data.response?.message || 'Upload failed.');
+      setMedia({ url: up.data.response.url, name: up.data.response.original_name || file.name });
+    } catch (err) {
+      setPostErr(err.message || 'Upload failed.');
+    } finally {
+      setUploading(false);
+    }
+  };
+
   const handlePost = async (e) => {
     e.preventDefault();
-    const parsed = assembleMessage.safeParse({ content });
+    // A file on its own is a post; text alone still has to pass the usual checks.
+    const parsed = media && !content.trim() ? { success: true, data: { content: '' } } : assembleMessage.safeParse({ content });
     if (!parsed.success) {
       setPostErr(fieldErrors(parsed).content || 'Enter a message.');
       return;
@@ -356,8 +379,9 @@ function PostsPanel({ group, onClose, onMessage, flash, onDeleted }) {
     setPostErr('');
     setPosting(true);
     try {
-      const { data } = await api.post(`/assemble/groups/${group.id}/posts`, { content: parsed.data.content });
-      if (data.bool) { setPosts((prev) => [data.response.post, ...prev]); setContent(''); }
+      const { data } = await api.post(`/assemble/groups/${group.id}/posts`,
+        { content: parsed.data.content, ...(media ? { media_url: media.url } : {}) });
+      if (data.bool) { setPosts((prev) => [data.response.post, ...prev]); setContent(''); setMedia(null); }
       else flash?.(data.response?.message || 'Could not post.', 'error');
     } catch { flash?.('Could not post.', 'error'); }
     finally { setPosting(false); }
@@ -483,7 +507,19 @@ function PostsPanel({ group, onClose, onMessage, flash, onDeleted }) {
                     {new Date(post.created_at).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' })}
                   </span>
                 </div>
-                <p className={`text-sm leading-relaxed ${mine ? 'text-white' : 'text-slate-700'}`}>{post.content}</p>
+                {post.content && <p className={`text-sm leading-relaxed ${mine ? 'text-white' : 'text-slate-700'}`}>{post.content}</p>}
+                {/^(https?:\/\/|\/uploads\/)/i.test(post.media_url || '') && (
+                  /\.(png|jpe?g|gif|webp)(\?|$)/i.test(post.media_url) ? (
+                    <a href={mediaUrl(post.media_url)} target="_blank" rel="noopener noreferrer">
+                      <img src={mediaUrl(post.media_url)} alt="Attached" className="mt-1.5 max-h-56 rounded-xl object-cover" />
+                    </a>
+                  ) : (
+                    <a href={mediaUrl(post.media_url)} target="_blank" rel="noopener noreferrer"
+                       className={`mt-1.5 inline-flex items-center gap-1.5 text-xs font-semibold underline ${mine ? 'text-white' : 'text-blue-600'}`}>
+                      <Paperclip size={12} /> Open attachment
+                    </a>
+                  )
+                )}
                 <button
                   onClick={() => handleLike(post.id)}
                   className={`flex items-center gap-1.5 mt-2 text-xs font-medium ${post.is_liked ? 'text-red-400' : (mine ? 'text-white/70' : 'text-slate-400')}`}
@@ -503,7 +539,20 @@ function PostsPanel({ group, onClose, onMessage, flash, onDeleted }) {
           <form onSubmit={handlePost} noValidate className="px-3 py-3 border-t border-slate-100 flex flex-col gap-1.5 bg-white"
                 style={{ paddingBottom: 'max(0.75rem, env(safe-area-inset-bottom))' }}>
             {postErr && <p className="text-xs text-red-600 px-1">{postErr}</p>}
+            {media && (
+              <div className="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-slate-100 text-xs text-slate-700">
+                <Paperclip size={13} className="shrink-0" />
+                <span className="truncate flex-1">{media.name}</span>
+                <button type="button" onClick={() => setMedia(null)} aria-label="Remove file" className="p-1 text-slate-400 hover:text-slate-700"><X size={13} /></button>
+              </div>
+            )}
             <div className="flex gap-2 items-center">
+            <button type="button" onClick={() => fileRef.current?.click()} disabled={uploading || posting}
+              aria-label="Upload a file" title="Upload a photo or PDF"
+              className="min-h-11 min-w-11 p-2.5 rounded-full text-slate-500 hover:bg-slate-100 disabled:opacity-40 flex items-center justify-center">
+              {uploading ? <Loader2 size={18} className="animate-spin" /> : <Paperclip size={18} />}
+            </button>
+            <input ref={fileRef} type="file" accept="image/*,.pdf" className="hidden" onChange={pickFile} />
             <input
               type="text"
               value={content}
