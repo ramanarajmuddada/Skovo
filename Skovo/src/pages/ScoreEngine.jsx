@@ -421,7 +421,10 @@ function LegacyScoreEngine() {
             ) : (data?.breakdown || [])
               .filter(shown)
               .map((b) => {
-                const ceiling = b.cap_value ? b.cap_value * b.points_each : null;
+                // A "once" rule with no stored limit (e.g. Complete onboarding) can
+                // still only pay once, so its ceiling is one award.
+                const times = b.cap_value || (b.cap_type === 'once' ? 1 : 0);
+                const ceiling = times ? times * b.points_each : null;
                 const pct = ceiling ? Math.min(100, Math.round((b.earned / ceiling) * 100)) : 0;
                 // Once/lifetime limits also count uses from earlier study stages,
                 // so a part-filled bar here can have nothing left to give.
