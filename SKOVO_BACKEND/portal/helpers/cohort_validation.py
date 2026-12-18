@@ -86,6 +86,8 @@ def validate_cohort_input(data, *, require_title=True, creating=False):
             return 'Pick when the session runs.'
         if _blank(data.get('duration_minutes')):
             return 'Enter how many minutes this class runs.'
+        if _blank(data.get('meeting_link')):
+            return 'Add your Meet or Teams link so students can join.'
 
     if 'title' in data or require_title:
         title = (data.get('title') or '').strip()

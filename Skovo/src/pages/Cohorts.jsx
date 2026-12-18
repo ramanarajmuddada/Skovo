@@ -52,7 +52,7 @@ function Section({ meta, cohorts, onOpen, firstFree }) {
       </div>
       {meta.blurb && <p className="mt-0.5 text-xs text-slate-400">{meta.blurb}</p>}
       <div className="mt-3 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-        {cohorts.map((c) => <CohortCard key={c.id} cohort={c} onOpen={onOpen} firstFree={firstFree} />)}
+        {cohorts.map((c) => <CohortCard key={c.id} cohort={c} onOpen={onOpen} firstFree={firstFree && c.firstFree !== false} />)}
       </div>
     </section>
   );

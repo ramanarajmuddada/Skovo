@@ -274,7 +274,7 @@ export default function CohortDetailsSlideover({ cohort, isOpen, onClose, onEnro
   const payPrice      = Number(detail?.effective_price ?? cohort.effectivePrice ?? price) || 0;
   const hasOffer      = !isFree && payPrice > 0 && payPrice < price;
   // The student's first cohort costs nothing; the server applies this itself.
-  const firstFree     = !isFree && !isEnrolled && Boolean(detail ? detail.first_free : freePerk?.available);
+  const firstFree     = !isFree && !isEnrolled && Boolean(detail ? detail.first_free : freePerk?.available && cohort.firstFree !== false);
   const toPay         = !isFree && !firstFree;
   const offerLabel    = detail?.offer_label ?? cohort.offerLabel;
   const offerLeft     = detail?.offer_left ?? cohort.offerLeft;

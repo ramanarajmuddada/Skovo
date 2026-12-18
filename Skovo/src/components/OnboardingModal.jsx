@@ -626,9 +626,10 @@ export default function OnboardingModal({
       const { data } = await api.patch('/profile/', profile);
       if (!data.bool) throw new Error(data.response?.message || 'Failed to save');
 
-      // A college that is not in the list goes to the admin as a request.
-      // Never blocks entry: the name is already saved on the profile.
-      if (!isSchool && place && placeOwnership && !placeOptions.some(o => o.value === place)) {
+      // A school or college that is not in the list goes to the admin as a request
+      // (10th, 11th and 12th included). Never blocks entry: the name is already
+      // saved on the profile.
+      if (place && placeOwnership && !placeOptions.some(o => o.value === place)) {
         await api.post('/colleges/requests', {
           name: place, ownership: placeOwnership,
           state: stateName, district, city: tidyCity(city),
@@ -837,7 +838,8 @@ export default function OnboardingModal({
                     label={cat === 'school_10th' ? 'School' : 'School / junior college'}
                     noun="school"
                     placeholder="Select your school"
-                    options={placeOptions} value={place} onChange={setPlace} />
+                    options={placeOptions} value={place} onChange={setPlace}
+                    ownership={placeOwnership} onOwnership={setPlaceOwnership} />
                 </>
               )}
 

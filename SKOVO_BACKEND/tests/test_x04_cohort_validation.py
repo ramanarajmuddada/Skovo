@@ -96,6 +96,7 @@ def create(client, auth, achiever):
             'what_you_learn': ['One learning point'],
             'session_date': (datetime.datetime.now() + datetime.timedelta(days=3)).strftime('%Y-%m-%dT%H:%M'),
             'duration_minutes': 60,
+            'meeting_link': 'https://meet.example.com/x04',
         }
         payload.update(fields)
         d = body(client.post(COHORTS, json=payload, headers=auth))
@@ -418,9 +419,8 @@ def test_registration_deadline_far_future_is_accepted(create):
 # ── Meeting link ─────────────────────────────────────────────────────────────
 
 @pytest.mark.case('X04-098')
-def test_meeting_link_blank_is_allowed(create):
-    code, d = create(meeting_link='')
-    assert code == 201, d
+def test_meeting_link_blank_is_refused(create):
+    refused(create(meeting_link='')[1], naming='Meet or Teams link')
 
 
 @pytest.mark.case('X04-099')

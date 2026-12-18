@@ -198,6 +198,7 @@ export default function CohortFormModal({
         duration_minutes: form.duration_minutes,
       });
       if (!dur.success) return Object.values(fieldErrors(dur))[0];
+      if (!editing && !form.meeting_link.trim()) return 'Add your Meet or Teams link so students can join.';
       if (form.meeting_link.trim()) {
         const link = schema.cohort.pick({ meeting_link: true }).safeParse({
           meeting_link: form.meeting_link,
@@ -615,13 +616,13 @@ export default function CohortFormModal({
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-slate-600 mb-1">Meeting link</label>
+                <label className="block text-xs font-semibold text-slate-600 mb-1">Meeting link{!editing && <span className="text-red-500"> *</span>}</label>
                 <input type="url" value={form.meeting_link}
                        onChange={(e) => sf('meeting_link', e.target.value)}
                        placeholder="Meet or Teams link"
                        className={inputCls} />
                 <p className="text-[11px] text-slate-400 mt-1">
-                  Students join with this link. You can add it later from Edit.
+                  Students join with this link.
                 </p>
               </div>
             </>

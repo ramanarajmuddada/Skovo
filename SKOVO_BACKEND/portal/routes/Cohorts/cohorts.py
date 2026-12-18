@@ -145,6 +145,11 @@ def _offer_fields(c):
             'offer_next_price': o['next_price']}
 
 
+def _high_profile(achiever):
+    """High-Profile achievers charge what they set; the first-cohort-free perk skips them."""
+    return bool(achiever) and achiever.get('category') == 'high_profile'
+
+
 def _cohort_dict(c, achiever=None, domain=None, held_seats=0):
     total = c.get('total_seats')
     filled = c.get('filled_seats') or 0
@@ -368,6 +373,7 @@ class CohortList(Resource):
                 d = _cohort_dict(c, achiever, domain, held_seats=held.get(c['id'], 0))
                 d['for_you'] = AUD.matches(c, profile)
                 d['is_enrolled'] = c['id'] in enrolled_ids
+                d['first_free'] = not _high_profile(achiever)
                 result.append(d)
 
             # Ship the free-cohort allowance with the list so a student sees
@@ -438,7 +444,7 @@ class CohortDetail(Resource):
             data['is_enrolled'] = is_enrolled
             # Whether booking this one would cost this student nothing.
             data['first_free'] = False
-            if c.get('price') and not is_enrolled:
+            if c.get('price') and not is_enrolled and not _high_profile(achiever):
                 from portal.helpers.pro_limits import cohort_free_perk_status
                 data['first_free'] = cohort_free_perk_status(user_id)['available']
             # The raw status stays, so a screen can tell "never started" from
@@ -616,7 +622,11 @@ class CohortEnroll(Resource):
             # procedure, in the same transaction that takes the seat, so two
             # taps cannot both use it.
             from portal.helpers.pro_limits import cohort_free_perk_status, upgrade_payload
-            perk = cohort_free_perk_status(user_id) if cohort.get('price') else None
+            # A High-Profile achiever's cohort is always paid at the price they set.
+            perk = None
+            if cohort.get('price') and not _high_profile(
+                    call_proc_one('sp_achievers_get', cohort['achiever_id']) if cohort.get('achiever_id') else None):
+                perk = cohort_free_perk_status(user_id)
             if perk and (perk['available'] or args.get('use_free_cohort')):
                 allowance = perk['allowance']
                 if not perk['available']:

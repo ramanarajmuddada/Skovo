@@ -151,6 +151,7 @@ def create(client, tok, world):
             'what_you_learn': ['One learning point'],
             'session_date': (datetime.datetime.now() + datetime.timedelta(days=3)).strftime('%Y-%m-%dT%H:%M'),
             'duration_minutes': 60,
+            'meeting_link': 'https://meet.example.com/create',
         }
         payload.update(fields)
         d = body(client.post(f'{ACHIEVER}/cohorts', json=payload,
@@ -263,7 +264,9 @@ def test_duration_zero_or_negative_is_refused(create):
 
 
 @pytest.mark.case('AC02-013')
-def test_a_meeting_link_is_optional_at_create_and_editable_later(create, client, tok, world, db):
+def test_a_meeting_link_is_required_at_create_and_editable_later(create, client, tok, world, db):
+    code, d = create('active', meeting_link='')
+    assert code == 400 and 'Meet or Teams link' in d['response']['message'], d
     code, d = create('active')
     cid = d['response']['cohort_id']
     assert code == 201

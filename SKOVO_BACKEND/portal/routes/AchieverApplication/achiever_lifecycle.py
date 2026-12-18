@@ -166,7 +166,7 @@ GUIDELINES = {
         'title': 'How a cohort works',
         'summary': 'A cohort is one live class you teach to a small group of students.',
         'steps': [
-            'Create it: title, domain, what students will learn, date, time and duration. Set a price (or free) and an optional offer. Add your Meet or Teams link, now or later.',
+            'Create it: title, domain, what students will learn, date, time and duration. Set a price (or free) and an optional offer. Add your Meet or Teams link.',
             'Students book until the class starts. Seats are set by an admin.',
             'Late joining: if seats are free, students can still book for the minutes you set after the start, once you have pressed Start (0 closes booking at the start). It can never be longer than the class.',
             'At class time, press Start on the cohort. The meeting link opens for your students; share the check-in code.',
