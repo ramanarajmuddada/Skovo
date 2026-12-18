@@ -383,6 +383,7 @@ function NotifBell() {
   // to the foreground (see utils/notifEvents).
   const [count, setCount] = useUnreadCount(api);
   const navigate = useNavigate();
+  const location = useLocation();
   const BASE_URL = import.meta.env.VITE_API_HOST
     ? `https://${import.meta.env.VITE_API_HOST}/v1`
     : '/v1';
@@ -413,7 +414,12 @@ function NotifBell() {
     <button
       // Opening the page does not read anything: the badge keeps the real
       // number until notifications are actually marked read there.
-      onClick={() => navigate('/notifications')}
+      // A second tap on the bell, while the notifications are open, goes back
+      // to the page the student came from (the dashboard, /career-path, if there is none).
+      onClick={() => {
+        if (location.pathname !== '/notifications') { navigate('/notifications'); return; }
+        if ((window.history.state?.idx ?? 0) > 0) navigate(-1); else navigate('/career-path', { replace: true });
+      }}
       className="app-header-icon text-slate-600 hover:text-slate-900 hover:bg-slate-100"
       title="Notifications"
     >
