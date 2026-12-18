@@ -1,5 +1,6 @@
 import DateTimePicker from '../../components/ui/DateTimePicker';
 import React, { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { X, Plus, Loader2, ChevronRight, ChevronDown, Info } from 'lucide-react';
 import { achieverApi } from '../../services/api';
 import { FormSelect, useToast } from '../../components/ui/index.jsx';
@@ -383,7 +384,8 @@ export default function CohortFormModal({
   const chosenDomain = (domains || []).find((d) => d.id === form.domain_id);
   const STEPS = ['Class', 'Price & offer'];
 
-  return (
+  // On the page root so the top bar cannot cover the top of the pop-up.
+  return createPortal(
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4" style={{ backgroundColor: 'rgba(0,0,0,0.4)' }}>
       <div role="dialog" aria-modal="true" aria-label={editing ? 'Edit cohort' : 'Create cohort'}
            className="bg-white rounded-2xl shadow-2xl w-full max-w-xl max-h-[90vh] flex flex-col">
@@ -842,6 +844,7 @@ export default function CohortFormModal({
           )}
         </div>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }

@@ -310,7 +310,7 @@ ACTIONS = [
     # every card
     ('readiness_check', 'Readiness check', "Completes each of the 4 short parts of the card's readiness check", ALL, 'clarity', 1, None, None, 'per_card', 4, 'app', 0),
     ('set_goal', 'Set a goal', 'Sets a goal with a clear target (stream, college, domain or role)', ALL, 'clarity', 2, None, None, 'per_card', 1, 'app', 0),
-    ('goal_update', 'Update the goal', 'Updates the goal with a new clear target', ALL, 'clarity', 1, None, None, 'per_card', 2, 'app', 0),
+    ('goal_update', 'Update the goal', 'Updates the goal with a new clear target', ALL, 'clarity', 1, None, None, 'per_card', 1, 'app', 0),
     ('cohort_task', 'Cohort task', 'Submits the cohort task and it is marked', ALL, 'skill', 2, 3, 7, 'each', None, 'achiever', 0),
     ('free_challenge', 'Free challenge', 'Completes a free achiever challenge and it is marked', ALL, 'skill', 2, None, None, 'per_month', 2, 'achiever', 0),
     ('certificate', 'Certificate', 'External course or competition certificate', ALL, 'proof', 3, None, None, 'per_card', 4, 'ops', 0),
