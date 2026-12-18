@@ -305,5 +305,10 @@ def apply_review(sub, task, status, mentor_score, mentor_notes, reviewer_id):
             logger.error(f"task_review: scoring {sub.get('user_id')} failed: {e}")
             db.session.rollback()
 
+    if status != 'approved' and old_status == 'approved':
+        from portal.helpers import score
+        score.sync_activities(sub.get('user_id'))
+        db.session.commit()
+
     _notify_student(sub, task, status, mentor_score, mentor_notes)
     return status

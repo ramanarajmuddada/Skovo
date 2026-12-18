@@ -394,6 +394,7 @@ def test_filled_seats_equals_the_count_of_real_enrolments(db):
 
 
 @pytest.mark.case('X01-020')
+@pytest.mark.usefixtures('no_free_cohort')
 def test_failed_checkouts_do_not_move_filled_seats(client, two_worlds, tok, db):
     """Five in a row, because the counter moving is cumulative: one attempt
     could hide a drift of one behind a rounding assumption."""

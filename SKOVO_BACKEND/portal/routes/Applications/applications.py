@@ -236,6 +236,10 @@ class ApplicationStatus(Resource):
             updated = call_proc_one('sp_opportunity_application_set_status', application_id, new_status)
             db.session.commit()
 
+            from portal.helpers import score as score_sync
+            score_sync.sync_activities(app_obj.get('user_id'))
+            db.session.commit()
+
             # Score signal: being shortlisted for an interview (+10, per shortlist).
             # 'interviewing' is this platform's name for the shortlisted state.
             if new_status == 'interviewing':

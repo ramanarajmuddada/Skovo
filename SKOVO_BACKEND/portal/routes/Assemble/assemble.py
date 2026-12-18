@@ -298,6 +298,7 @@ class GroupJoin(Resource):
                 return jsonify(response={'message': 'You own this community, so you cannot leave it. '
                                                     'Hand it over or ask an admin to close it.'},
                                status=400, bool=False)
+            score_module.sync_ref(group_id)
             return jsonify(response={'message': 'You have left this community.'}, status=200, bool=True)
         except Exception as e:
             db.session.rollback()
@@ -385,6 +386,9 @@ class PostLike(Resource):
             res = call_proc_one('sp_assemble_post_like_toggle', post_id, user_id) or {}
             if res.get('result') == 'notfound':
                 return jsonify(response={'message': 'Post not found.'}, status=404, bool=False)
+
+            if res.get('result') == 'unliked':
+                score_module.sync_ref(post_id)
 
             # Score signal: the AUTHOR earns +0.5 each time their post crosses a
             # 5-reaction milestone (capped daily). The liker earns nothing.
@@ -488,6 +492,7 @@ class PostDelete(Resource):
             if result == 'not_allowed':
                 return jsonify(response={'message': 'Only the author or the community owner can delete this post.'},
                                status=403, bool=False)
+            score_module.sync_ref(post_id)
             return jsonify(response={'message': 'Post deleted.'}, status=200, bool=True)
         except Exception as e:
             db.session.rollback()
@@ -541,6 +546,7 @@ class GroupMemberRemove(Resource):
             if result == 'is_owner':
                 return jsonify(response={'message': 'The community owner cannot be removed.'},
                                status=400, bool=False)
+            score_module.sync_ref(group_id)
             return jsonify(response={'message': 'Member removed.'}, status=200, bool=True)
         except Exception as e:
             db.session.rollback()
@@ -566,6 +572,7 @@ class GroupDelete(Resource):
             db.session.commit()
             if res.get('result') == 'notfound':
                 return jsonify(response={'message': 'Community not found.'}, status=404, bool=False)
+            score_module.sync_ref(group_id)
             return jsonify(response={'message': 'Community deleted.'}, status=200, bool=True)
         except Exception as e:
             db.session.rollback()

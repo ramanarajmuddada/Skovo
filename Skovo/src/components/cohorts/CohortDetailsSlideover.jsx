@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useCallback } from 'react';
+import { createPortal } from 'react-dom';
 import WalletToggle from '../v1/WalletToggle';
 import CancellationRules from '../v1/CancellationRules';
 import { Link } from 'react-router-dom';
@@ -272,6 +273,9 @@ export default function CohortDetailsSlideover({ cohort, isOpen, onClose, onEnro
   const price         = Number(detail?.price ?? cohort.price) || 0;
   const payPrice      = Number(detail?.effective_price ?? cohort.effectivePrice ?? price) || 0;
   const hasOffer      = !isFree && payPrice > 0 && payPrice < price;
+  // The student's first cohort costs nothing; the server applies this itself.
+  const firstFree     = !isFree && !isEnrolled && Boolean(detail ? detail.first_free : freePerk?.available);
+  const toPay         = !isFree && !firstFree;
   const offerLabel    = detail?.offer_label ?? cohort.offerLabel;
   const offerLeft     = detail?.offer_left ?? cohort.offerLeft;
   const offerEndsAt   = detail?.offer_ends_at ?? cohort.offerEndsAt;
@@ -284,14 +288,13 @@ export default function CohortDetailsSlideover({ cohort, isOpen, onClose, onEnro
   const achieverId    = detail?.achiever?.id || cohort.achiever?.id || null;
 
 
-  const handleEnroll = async ({ useFree = false } = {}) => {
+  const handleEnroll = async () => {
     setError('');
     setEnrolling(true);
     try {
       const body = {};
       if (phone) body.phone = phone;
-      if (useFree) body.use_free_cohort = true;
-      if (useWallet && !useFree) body.use_wallet = true;
+      if (useWallet && toPay) body.use_wallet = true;
 
       const { data } = await api.post(`/cohorts/${cohort.id}/enroll`, body);
 
@@ -424,7 +427,12 @@ export default function CohortDetailsSlideover({ cohort, isOpen, onClose, onEnro
   } else {
     footer = (
       <div className="space-y-3">
-        {!isFree && (
+        {firstFree && (
+          <p className="rounded-xl bg-emerald-50 border border-emerald-100 px-3 py-2.5 text-sm text-emerald-700 text-center">
+            Your first cohort is free. You save ₹{paise(hasOffer ? payPrice : price)}.
+          </p>
+        )}
+        {toPay && (
           <div>
             {/* v1: no coupon codes. A public offer applies on its own. */}
             {hasOffer && (
@@ -452,8 +460,8 @@ export default function CohortDetailsSlideover({ cohort, isOpen, onClose, onEnro
             <div className="mt-2"><WalletToggle kind="cohort" checked={useWallet} onChange={setUseWallet} /></div>
           </div>
         )}
-        {!isFree && <CancellationRules kind="cohort" price={hasOffer ? payPrice : price} />}
-        {!isFree && needPhone && (
+        {toPay && <CancellationRules kind="cohort" price={hasOffer ? payPrice : price} />}
+        {toPay && needPhone && (
           <div>
             <label className="block text-xs font-semibold text-slate-600 mb-1">
               Mobile number <span className="text-red-500">*</span>
@@ -476,20 +484,10 @@ export default function CohortDetailsSlideover({ cohort, isOpen, onClose, onEnro
           style={{ backgroundColor: 'var(--accent)' }}
         >
           {enrolling
-            ? (isFree ? 'Enrolling…' : 'Opening Payment…')
-            : isFree ? 'Enroll for Free'
+            ? (toPay ? 'Opening Payment…' : 'Enrolling…')
+            : !toPay ? 'Enroll for Free'
             : `Pay & Enroll · ₹${paise(hasOffer ? payPrice : price)}`}
         </button>
-        {!isFree && freePerk?.available && (
-          <button
-            type="button"
-            onClick={() => handleEnroll({ useFree: true })}
-            disabled={enrolling}
-            className="w-full min-h-11 py-3 px-4 rounded-xl text-sm font-semibold border border-slate-200 text-slate-700 hover:bg-slate-50 disabled:opacity-50"
-          >
-            Use a free seat ({Math.max(0, (freePerk.allowance || 0) - (freePerk.used || 0))} left)
-          </button>
-        )}
         {needPro && (
           <Link to="/skovo-pro"
             className="block text-center text-sm font-bold underline"
@@ -501,11 +499,17 @@ export default function CohortDetailsSlideover({ cohort, isOpen, onClose, onEnro
     );
   }
 
-  return (
+  // On a phone the paid booking form is too tall to stay pinned under the
+  // details, so there the whole panel scrolls as one.
+  const longForm = toPay && !isEnrolled && !publicView && !detailLoading;
+
+  // Drawn on the page root, not inside the page: the page's fade-in keeps it
+  // in a layer under the top bar, which covered the panel's title and close button.
+  return createPortal(
     <>
       <div className="fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-40 transition-opacity" onClick={onClose} />
 
-      <div className="fixed inset-y-0 right-0 w-full max-w-md bg-white shadow-2xl z-50 flex flex-col"
+      <div className={`fixed inset-y-0 right-0 w-full max-w-md bg-white shadow-2xl z-50 flex flex-col ${longForm ? 'max-sm:overflow-y-auto' : ''}`}
            style={{ paddingTop: 'var(--safe-top)' }}>
         {/* Header */}
         <div className="flex items-start justify-between p-4 sm:p-6 border-b border-slate-100">
@@ -528,7 +532,7 @@ export default function CohortDetailsSlideover({ cohort, isOpen, onClose, onEnro
         </div>
 
         {/* Scrollable Content */}
-        <div className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-6">
+        <div className={`flex-1 overflow-y-auto p-4 sm:p-6 space-y-6 ${longForm ? 'max-sm:flex-none max-sm:overflow-visible' : ''}`}>
           {/* Mentor */}
           <div className="flex items-center gap-4">
             {mentorAvatar ? (
@@ -571,7 +575,9 @@ export default function CohortDetailsSlideover({ cohort, isOpen, onClose, onEnro
                 <IndianRupee className="w-3.5 h-3.5" /> Price
               </div>
               <p className="font-bold text-slate-900 text-sm">
-                {isFree ? <span className="text-emerald-600">Free</span> : `₹${cohort.price}`}
+                {isFree ? <span className="text-emerald-600">Free</span>
+                  : firstFree ? <><span className="mr-1 font-normal text-slate-400 line-through">₹{cohort.price}</span><span className="text-emerald-600">Free</span></>
+                  : `₹${cohort.price}`}
               </p>
             </div>
           </div>
@@ -625,6 +631,7 @@ export default function CohortDetailsSlideover({ cohort, isOpen, onClose, onEnro
           {footer}
         </div>
       </div>
-    </>
+    </>,
+    document.body
   );
 }

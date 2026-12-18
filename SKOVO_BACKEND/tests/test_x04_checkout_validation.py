@@ -115,6 +115,7 @@ def checkout(client, auth, world):
 # ── Mobile number ────────────────────────────────────────────────────────────
 
 @pytest.mark.case('X04-136')
+@pytest.mark.usefixtures('no_free_cohort')
 def test_mobile_empty_is_refused_with_a_named_reason(checkout):
     """`need_phone` in the body, not just a message: the client has to know to
     open the phone field rather than show a generic checkout error."""
@@ -123,6 +124,7 @@ def test_mobile_empty_is_refused_with_a_named_reason(checkout):
 
 
 @pytest.mark.case('X04-137')
+@pytest.mark.usefixtures('no_free_cohort')
 def test_mobile_too_short_is_refused(checkout):
     """normalise_phone drops anything it cannot read into a 10-digit Indian
     number. At signup that is right — the field is optional and must never cost
@@ -133,6 +135,7 @@ def test_mobile_too_short_is_refused(checkout):
 
 
 @pytest.mark.case('X04-138')
+@pytest.mark.usefixtures('no_free_cohort')
 def test_mobile_with_letters_is_refused(checkout):
     code, d = checkout(phone='98765abcde')
     assert phone_was_refused(d), d

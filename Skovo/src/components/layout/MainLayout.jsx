@@ -536,7 +536,7 @@ export default function MainLayout() {
             type="button"
             aria-label="Open menu"
             onClick={() => setOpen(true)}
-            className="app-header-icon lg:hidden text-slate-600 hover:text-slate-900 hover:bg-slate-100"
+            className="app-header-icon lg:hidden! text-slate-600 hover:text-slate-900 hover:bg-slate-100"
           >
             <Menu size={22} />
           </button>

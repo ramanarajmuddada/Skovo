@@ -370,3 +370,19 @@ def pytest_sessionfinish(session, exitstatus):
     print(f"\n[case-reporter] {len(cases)} workbook cases claimed "
           f"({n_pass} pass) · {_STATS['untagged']}/{_STATS['total']} tests untagged"
           f"\n[case-reporter] wrote {_RESULTS}")
+
+
+@pytest.fixture
+def no_free_cohort(db):
+    """Switch the free first cohort off, for tests about paying."""
+    from portal.helpers.pro_limits import invalidate_pro_limits
+    read = text('SELECT free_paid_cohorts FROM pro_free_limits WHERE id = 1')
+    write = text('UPDATE pro_free_limits SET free_paid_cohorts = :n WHERE id = 1')
+    before = db.session.execute(read).scalar()
+    db.session.execute(write, {'n': 0})
+    db.session.commit()
+    invalidate_pro_limits()
+    yield
+    db.session.execute(write, {'n': before})
+    db.session.commit()
+    invalidate_pro_limits()

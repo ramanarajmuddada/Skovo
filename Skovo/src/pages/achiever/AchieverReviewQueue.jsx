@@ -157,7 +157,7 @@ export default function AchieverReviewQueue() {
 
               {rubric.length > 0 && (
                 <div className="space-y-3">
-                  <p className="text-xs font-bold uppercase tracking-wide text-slate-400">Rubric</p>
+                  <p className="text-xs font-bold uppercase tracking-wide text-slate-400">Rule</p>
                   {rubric.map((l) => (
                     <div key={l.label}>
                       <p className="text-sm text-slate-700 mb-1.5">{l.label} <span className="text-slate-400">· out of {l.max}</span></p>

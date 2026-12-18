@@ -100,7 +100,7 @@ export function SeatMeter({ filled = 0, total, available, className = '' }) {
  * non-enrolled student with "Enrollment closed — session is in progress"), so a
  * live cohort they have not joined must not offer them a seat.
  */
-function callToAction(c) {
+function callToAction(c, firstFree) {
   if (c.status === 'cancelled')  return { label: 'Cancelled',    quiet: true };
   if (c.isEnrolled) {
     if (c.status === 'live')     return { label: 'Join session', quiet: false };
@@ -111,13 +111,21 @@ function callToAction(c) {
   if (c.status === 'live' && !c.lateJoinOpen) return { label: 'In progress',  quiet: true };
   if (c.status === 'completed')  return { label: 'View details', quiet: true };
   return {
-    label: Number(c.effectivePrice ?? c.price) ? 'Book seat' : 'Book free seat',
+    label: !firstFree && Number(c.effectivePrice ?? c.price) ? 'Book seat' : 'Book free seat',
     quiet: false,
   };
 }
 
-function Price({ c }) {
+function Price({ c, firstFree }) {
   if (!Number(c.price)) return <span className="font-semibold text-emerald-600">Free</span>;
+  if (firstFree && !c.isEnrolled) {
+    return (
+      <span className="font-semibold text-emerald-600">
+        <span className="mr-1 font-normal text-slate-400 line-through">₹{Number(c.price).toLocaleString('en-IN')}</span>
+        Free
+      </span>
+    );
+  }
   // A discounted cohort shows both numbers: the struck-through original is the
   // only thing that makes the offer legible as an offer.
   if (c.effectivePrice != null && c.effectivePrice < c.price) {
@@ -140,8 +148,8 @@ function Price({ c }) {
   return <span className="font-semibold text-slate-700">₹{Number(c.price).toLocaleString('en-IN')}</span>;
 }
 
-export default function CohortCard({ cohort: c, onOpen }) {
-  const cta = callToAction(c);
+export default function CohortCard({ cohort: c, onOpen, firstFree = false }) {
+  const cta = callToAction(c, firstFree);
 
   return (
     <button
@@ -194,7 +202,7 @@ export default function CohortCard({ cohort: c, onOpen }) {
       <div className="mt-3 grid grid-cols-2 gap-x-3 gap-y-2 text-[11px] text-slate-500">
         <Meta icon={Calendar}>{c.dateTime || c.date || 'Date TBC'}</Meta>
         <Meta icon={Clock}>{c.duration}</Meta>
-        <Meta icon={Number(c.price) ? IndianRupee : Ticket}><Price c={c} /></Meta>
+        <Meta icon={Number(c.price) ? IndianRupee : Ticket}><Price c={c} firstFree={firstFree} /></Meta>
       </div>
 
       <SeatMeter

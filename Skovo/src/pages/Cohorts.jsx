@@ -39,7 +39,7 @@ const SECTIONS = [
     blurb: 'Called off by the mentor' },
 ];
 
-function Section({ meta, cohorts, onOpen }) {
+function Section({ meta, cohorts, onOpen, firstFree }) {
   const Icon = meta.icon;
   return (
     <section>
@@ -52,7 +52,7 @@ function Section({ meta, cohorts, onOpen }) {
       </div>
       {meta.blurb && <p className="mt-0.5 text-xs text-slate-400">{meta.blurb}</p>}
       <div className="mt-3 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-        {cohorts.map((c) => <CohortCard key={c.id} cohort={c} onOpen={onOpen} />)}
+        {cohorts.map((c) => <CohortCard key={c.id} cohort={c} onOpen={onOpen} firstFree={firstFree} />)}
       </div>
     </section>
   );
@@ -199,7 +199,7 @@ export default function Cohorts() {
         <ProUpgradeBanner
           used={freePerk.used}
           limit={freePerk.allowance}
-          noun={freePerk.allowance === 1 ? 'paid cohort' : 'paid cohorts'}
+          noun={freePerk.allowance === 1 ? 'cohort' : 'cohorts'}
           extra="Paid seats are unlimited with Skovo Pro — enrol in one tap, no checkout."
         />
       )}
@@ -211,8 +211,8 @@ export default function Cohorts() {
           <Sparkles size={15} className="mt-0.5 shrink-0" style={{ color: 'var(--accent)' }} />
           <p>
             {freePerk.allowance === 1
-              ? 'Your first paid cohort is on us — the fee comes off at checkout.'
-              : `${freePerk.used} of ${freePerk.allowance} free paid cohorts used — remaining seats are on us at checkout.`}
+              ? 'Your first cohort is free — nothing to pay.'
+              : `${freePerk.used} of ${freePerk.allowance} free cohorts used — the rest are free too, nothing to pay.`}
           </p>
         </div>
       )}
@@ -244,7 +244,7 @@ export default function Cohorts() {
                 </p>
               </section>
             ) : (
-              <Section key={meta.status} meta={meta} cohorts={rows} onOpen={setSelected} />
+              <Section key={meta.status} meta={meta} cohorts={rows} onOpen={setSelected} firstFree={freePerk?.available} />
             )
           )}
         </div>

@@ -10,6 +10,13 @@
 
 /* ─── Dark mode: class-based ─────────────────────────────────── */
 @custom-variant dark (&:is(.dark *));
+/* Little height left: a phone with its keyboard open, or held sideways. */
+@custom-variant short (@media (max-height: 600px));
+
+/* Breathing room around a field that is scrolled into view above the keyboard. */
+@media (pointer: coarse) {
+  input, textarea, [contenteditable="true"] { scroll-margin-block: 16px; }
+}
 
 @theme {
   --font-sans: 'Inter', sans-serif;

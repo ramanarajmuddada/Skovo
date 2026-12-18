@@ -127,6 +127,11 @@ class AdminBookingDetail(Resource):
                 from portal.helpers.referral_rewards import evaluate_friend
                 evaluate_friend(enr.get('user_id'))
 
+            if not attended:
+                from portal.helpers import score
+                score.sync_activities(enr.get('user_id'))
+                db.session.commit()
+
             return jsonify(response={'message': 'Booking updated.'}, status=200, bool=True)
 
         except Exception as e:

@@ -341,6 +341,7 @@ class MyProfile(Resource):
             # got the check re-run and never earned the points.
             from portal.helpers import score
             score.award_vault_complete(user_id)
+            score.sync_activities(user_id)
 
             # Stages (feature-updates.md §2): a change of education stage closes
             # the old one (snapshot on the career timeline) and the score starts

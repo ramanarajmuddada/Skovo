@@ -207,6 +207,8 @@ class AdminCommunityDetail(Resource):
             # until the retention sweep deletes them.
             call_proc_one('sp_community_close', group_id)
             db.session.commit()
+            from portal.helpers import score
+            score.sync_ref(group_id)
             return jsonify(response={'message': 'Community deleted.'}, status=200, bool=True)
         except Exception as e:
             db.session.rollback()
@@ -334,6 +336,8 @@ class AdminCommunityMember(Resource):
             from portal.helpers.audit import log_audit
             log_audit('community_member_removed', 'group', group_id,
                       actor_id=get_jwt_identity(), meta={'user_id': member_id})
+            from portal.helpers import score
+            score.sync_ref(group_id)
             return jsonify(response={'message': 'Member removed.'}, status=200, bool=True)
         except Exception as e:
             db.session.rollback()

@@ -298,12 +298,51 @@ def sync_vault(user_id):
         return 0
 
 
+def sync_activities(user_id):
+    """Take back points for anything the student has since undone. Never raises.
+
+    Call after the undo is committed; the caller commits afterwards.
+    """
+    if not user_id:
+        return 0
+    try:
+        from portal.helpers import readiness_v21 as rv
+        if rv.enabled():          # v2.1 keeps its own ledger
+            return 0
+        row = call_proc_one('sp_score_activity_sync', user_id) or {}
+        changed = int(row.get('changed') or 0)
+        if changed:
+            call_proc_one('sp_score_recalc', user_id)
+        return changed
+    except Exception as e:
+        logger.error(f"activity score sync failed (user={user_id}): {e}")
+        return 0
+
+
+def sync_ref(ref_id):
+    """Sync everyone who earned points from one thing: a community or a post."""
+    try:
+        from sqlalchemy import text
+        from portal.models import db
+        users = db.session.execute(text(
+            "SELECT DISTINCT user_id FROM score_events "
+            " WHERE ref_id = :r OR SUBSTRING_INDEX(ref_id, ':', 1) = :r "
+            "    OR SUBSTRING_INDEX(ref_id, ':', 1) IN "
+            "       (SELECT id FROM group_posts WHERE group_id = :r)"), {'r': ref_id}).fetchall()
+        for (user_id,) in users:
+            sync_activities(user_id)
+        db.session.commit()
+    except Exception as e:
+        logger.error(f"score sync failed (ref={ref_id}): {e}")
+
+
 def settle_vault(user_id):
     """Bring the vault points in line with the folders before a score is shown.
 
     Documents deleted before deletion took points back are corrected here, and
     so is anyone whose folders filled before that was checked on upload.
     """
+    sync_activities(user_id)
     sync_vault(user_id)
     if not user_id or used_ever(user_id).get(PROFILE_COMPLETED):
         return 0

@@ -77,6 +77,9 @@ class AdminCommunityReportResolve(Resource):
             db.session.commit()
             log_audit('community_report_resolved', 'community_reports', report_id, admin,
                       {'action': action, 'message_id': rep['message_id'], 'group_id': rep['group_id']})
+            if action == 'remove_member':
+                from portal.helpers import score
+                score.sync_ref(rep['group_id'])
             return jsonify(response={'message': 'Report resolved.'}, status=200, bool=True)
         except Exception as e:
             return _err('POST /admin/community-reports/<id>/resolve', e)

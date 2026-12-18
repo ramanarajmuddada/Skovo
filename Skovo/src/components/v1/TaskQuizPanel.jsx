@@ -71,7 +71,7 @@ export function RubricMarks({ rubric, scores }) {
   if (!rubric?.length || !scores || !Object.keys(scores).length) return null;
   return (
     <div className="p-3.5 bg-white border border-slate-200 rounded-2xl space-y-1">
-      <p className="text-xs font-bold text-slate-600">Rubric</p>
+      <p className="text-xs font-bold text-slate-600">Rule</p>
       {rubric.map((l) => (
         <div key={l.label} className="flex justify-between text-xs"><span>{l.label}</span><span className="font-semibold">{scores[l.label] ?? '—'}/{l.max}</span></div>
       ))}

@@ -436,6 +436,11 @@ class CohortDetail(Resource):
             # payment_status; only this line disagreed with it.
             is_enrolled = enrollment is not None and enrollment.get('payment_status') in ('paid', 'free')
             data['is_enrolled'] = is_enrolled
+            # Whether booking this one would cost this student nothing.
+            data['first_free'] = False
+            if c.get('price') and not is_enrolled:
+                from portal.helpers.pro_limits import cohort_free_perk_status
+                data['first_free'] = cohort_free_perk_status(user_id)['available']
             # The raw status stays, so a screen can tell "never started" from
             # "started and unpaid" and offer to resume the checkout.
             data['enrollment_status'] = enrollment.get('payment_status') if enrollment else None
@@ -606,14 +611,13 @@ class CohortEnroll(Resource):
                     pass
                 return jsonify(response={'message': 'Enrolled with Skovo Pro.', 'enrollment_id': result.get('enrollment_id'), 'via': 'pro'}, status=200, bool=True)
 
-            # ── Free paid-cohort seats (Admin → Subscriptions sets N) ────
-            # Counted inside the procedure, in the same transaction that takes
-            # the seat — checking here first would let two taps both spend it.
-            if cohort.get('price') and args.get('use_free_cohort'):
-                from portal.helpers.pro_limits import (
-                    cohort_free_perk_status, upgrade_payload,
-                )
-                perk = cohort_free_perk_status(user_id)
+            # ── First cohort free (Admin → Subscriptions sets how many) ──
+            # Applied without being asked for. Counted again inside the
+            # procedure, in the same transaction that takes the seat, so two
+            # taps cannot both use it.
+            from portal.helpers.pro_limits import cohort_free_perk_status, upgrade_payload
+            perk = cohort_free_perk_status(user_id) if cohort.get('price') else None
+            if perk and (perk['available'] or args.get('use_free_cohort')):
                 allowance = perk['allowance']
                 if not perk['available']:
                     db.session.commit()

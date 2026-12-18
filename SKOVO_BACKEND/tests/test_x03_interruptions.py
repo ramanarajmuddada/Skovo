@@ -373,6 +373,7 @@ def test_an_interrupted_enrolment_leaves_no_half_row(client, tok, world, db):
 @pytest.mark.case('X03-048')
 @pytest.mark.case('X03-049')
 @pytest.mark.case('X03-050')
+@pytest.mark.usefixtures('no_free_cohort')
 def test_an_interrupted_checkout_never_holds_a_seat(client, tok, world, db):
     """The invariant the sheet states: no order, or an order marked failed, and
     `filled_seats` unchanged either way. The counter moved at hold time once,

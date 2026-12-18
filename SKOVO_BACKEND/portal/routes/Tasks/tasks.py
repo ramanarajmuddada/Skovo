@@ -146,6 +146,7 @@ class TaskList(Resource):
             _rules = CR.rules()
             cohorts = {}
             attended = set()
+            taken = set()          # classes where anyone at all was marked present
             ids = list({r.get('cohort_id') for r in rows if r.get('cohort_id')})
             if ids:
                 from sqlalchemy import bindparam
@@ -155,13 +156,19 @@ class TaskList(Resource):
                         {'u': user_id, 'ids': ids}).fetchall():
                     if att:
                         attended.add(cid)
+                for (cid,) in db.session.execute(text(
+                        "SELECT DISTINCT cohort_id FROM cohort_enrollments"
+                        " WHERE cohort_id IN :ids AND attended = 1").bindparams(bindparam('ids', expanding=True)),
+                        {'ids': ids}).fetchall():
+                    taken.add(cid)
                 for c in (call_proc('sp_cohorts_list', 5000, 0) or []):
                     if c['id'] in ids:
                         cohorts[c['id']] = c
             result = [
                 _task_dict(r, c) for r, c in ((r, _cohort_of(r)) for r in rows)
                 if cohort_tasks_open(cohorts.get(r.get('cohort_id')) or c)
-                and (not CR.follows(cohorts.get(r.get('cohort_id')) or {}, _rules) or r.get('cohort_id') in attended)
+                and (not CR.follows(cohorts.get(r.get('cohort_id')) or {}, _rules) or r.get('cohort_id') not in taken or r.get('cohort_id') in attended
+                     or r.get('submission_id'))
             ]
             _add_v1_fields(result, user_id)
 
@@ -230,7 +237,9 @@ class TaskSubmit(Resource):
                     status=403, bool=False
                 )
             from portal.helpers import class_rules as CR
-            if CR.follows(cohort) and not enrollment.get('attended'):
+            if CR.follows(cohort) and not enrollment.get('attended') and db.session.execute(text(
+                    "SELECT 1 FROM cohort_enrollments WHERE cohort_id = :c AND attended = 1 LIMIT 1"),
+                    {'c': task.get('cohort_id')}).first():
                 return jsonify(response={'message': 'This task is for students who attended the class.'},
                                status=403, bool=False)
             if (task.get('task_status') or 'active').lower() != 'active':

@@ -96,7 +96,7 @@ export function Settings({ taskId, mode }) {
       </div>
       {!auto && (
       <div className="space-y-2">
-        <p className="text-sm font-semibold text-slate-700">Rubric</p>
+        <p className="text-sm font-semibold text-slate-700">Rule</p>
         <p className="text-xs text-slate-500 -mt-1">The points you mark each submission on, e.g. "Fits on one page — 3".</p>
         {(s.rubric || []).map((l, i) => (
           <div key={i} className="flex gap-2">
@@ -108,12 +108,12 @@ export function Settings({ taskId, mode }) {
           </div>
         ))}
         {(s.rubric || []).length < 10 && (
-          <button onClick={() => set('rubric', [...(s.rubric || []), { label: '', max: 3 }])} className="inline-flex items-center gap-1 text-xs font-semibold text-blue-600"><Plus size={13} /> Add rubric line</button>
+          <button onClick={() => set('rubric', [...(s.rubric || []), { label: '', max: 3 }])} className="inline-flex items-center gap-1 text-xs font-semibold text-blue-600"><Plus size={13} /> Add rule line</button>
         )}
       </div>
       )}
       <div className="flex justify-end">
-        <button onClick={save} disabled={saving} className="px-4 py-2 rounded-xl bg-blue-600 text-white text-sm font-semibold disabled:opacity-50">{saving ? 'Saving…' : (auto ? 'Save quiz rules' : 'Save rubric')}</button>
+        <button onClick={save} disabled={saving} className="px-4 py-2 rounded-xl bg-blue-600 text-white text-sm font-semibold disabled:opacity-50">{saving ? 'Saving…' : (auto ? 'Save quiz rules' : 'Save rule')}</button>
       </div>
     </div>
   );

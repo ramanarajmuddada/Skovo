@@ -315,6 +315,7 @@ def _hold_checkout(db, user_id, cohort_id, minutes=10):
 
 
 @pytest.mark.case('ST04-039')
+@pytest.mark.usefixtures('no_free_cohort')
 def test_a_live_checkout_occupies_the_last_seat(client, tok, enrol, world, db):
     """Same as a 1-on-1 slot going blocked: the last of 5 cannot be sold twice
     while someone is on the payment page. filled_seats stays paid-only so the
@@ -393,6 +394,7 @@ def test_an_unauthenticated_enrolment_creates_nothing(client, world, db):
 # ── Checkout ─────────────────────────────────────────────────────────────────
 
 @pytest.mark.case('ST04-020')
+@pytest.mark.usefixtures('no_free_cohort')
 def test_checkout_without_a_mobile_number_is_blocked(enrol, world):
     """Cashfree requires customer_phone, so this is refused before the gateway
     rather than surfacing as a provider error the student cannot read."""
@@ -401,6 +403,7 @@ def test_checkout_without_a_mobile_number_is_blocked(enrol, world):
 
 
 @pytest.mark.case('ST04-021')
+@pytest.mark.usefixtures('no_free_cohort')
 def test_an_invalid_mobile_is_refused_before_the_gateway(enrol, world):
     d = enrol(world['cohort']('upcoming', price=499), phone='12')
     assert d['status'] == 400 and d['response'].get('need_phone') is True, d
@@ -458,6 +461,7 @@ def test_a_zero_price_never_creates_an_unpayable_order(enrol, world, db):
 
 @pytest.mark.case('ST04-025')
 @pytest.mark.case('ST04-026')
+@pytest.mark.usefixtures('no_free_cohort')
 def test_a_failed_or_abandoned_checkout_never_holds_a_seat(enrol, world, db):
     """The counter moved at hold time once. With no seat cap that meant every
     abandoned checkout permanently added a student who never paid."""

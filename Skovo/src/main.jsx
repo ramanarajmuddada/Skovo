@@ -5,6 +5,7 @@ import { AuthProvider } from './context/AuthContext.jsx'
 import { ThemeProvider } from './context/ThemeContext.jsx'
 import './index.css'
 import { isAdminHost } from './utils/portalHost.js'
+import { keepFieldVisible } from './lib/keyboard.js'
 
 // One bundle serves skovoai.com and skovoai.info, so the favicon cannot be a
 // static tag in index.html — it has to follow the hostname the same way the
@@ -15,6 +16,8 @@ for (const rel of ['icon', 'apple-touch-icon']) {
   const link = document.querySelector(`link[rel="${rel}"]`)
   if (link) link.href = favicon
 }
+
+keepFieldVisible()
 
 ReactDOM.createRoot(document.getElementById('root')).render(
   <React.StrictMode>

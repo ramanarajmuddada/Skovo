@@ -567,8 +567,8 @@ export default function AchieverLayout() {
       {/* Mobile drawer */}
       {open && (
         <>
-          <div className="fixed inset-0 bg-black/60 z-40 backdrop-blur-sm" onClick={() => setOpen(false)} />
-          <div className="fixed inset-y-0 left-0 z-50 flex flex-col shadow-2xl"><Sidebar onClose={() => setOpen(false)} lifecycle={lifecycle} /></div>
+          <div className="fixed inset-0 bg-black/60 z-40 backdrop-blur-sm lg:hidden" onClick={() => setOpen(false)} />
+          <div className="fixed inset-y-0 left-0 z-50 flex flex-col shadow-2xl lg:hidden"><Sidebar onClose={() => setOpen(false)} lifecycle={lifecycle} /></div>
         </>
       )}
 
@@ -576,7 +576,7 @@ export default function AchieverLayout() {
         {/* Top header */}
         <header className="app-header bg-white border-b border-slate-200">
           <button type="button" aria-label={open ? 'Close menu' : 'Open menu'}
-            onClick={() => setOpen(o => !o)} className="app-header-icon lg:hidden text-slate-600 hover:text-slate-900 hover:bg-slate-100">
+            onClick={() => setOpen(o => !o)} className="app-header-icon lg:hidden! text-slate-600 hover:text-slate-900 hover:bg-slate-100">
             {open ? <X size={22} /> : <Menu size={22} />}
           </button>
           {/* Brand only on phones. From `md` up there is room for the page

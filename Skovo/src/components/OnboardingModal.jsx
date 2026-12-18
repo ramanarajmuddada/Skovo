@@ -155,14 +155,19 @@ function Select(props) {
  * (same pattern as the achiever's "Add domain"). A typed name is kept as the
  * student's answer; admin can add it to the list later.
  */
-function PlacePicker({ label, noun, placeholder, options, value, onChange }) {
+function PlacePicker({ label, noun, placeholder, options, value, onChange, ownership, onOwnership }) {
   const [adding, setAdding] = useState(false);
   const [name, setName] = useState('');
+  const [own, setOwn] = useState(ownership || '');
   const listed = options.some(o => o.value === value);
   const all = value && !listed ? [{ value, label: value }, ...options] : options;
+  // A college the admin has to approve needs to say Government or Private.
+  const needsOwn = !!onOwnership;
+  const ready = name.trim().length >= 3 && (!needsOwn || !!own);
   const save = () => {
     const v = name.trim();
-    if (v.length < 3) return;
+    if (!ready) return;
+    if (needsOwn) onOwnership(own);
     onChange(v); setAdding(false); setName('');
   };
   return (
@@ -175,16 +180,28 @@ function PlacePicker({ label, noun, placeholder, options, value, onChange }) {
           <Plus size={13} /> My {noun} is not listed
         </button>
       ) : (
-        <div className="mt-2 flex flex-col sm:flex-row gap-2">
-          <div className="flex-1 min-w-0">
-            <Input value={name} onChange={e => setName(e.target.value)} autoFocus
-                   placeholder={`Full ${noun} name`}
-                   onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); save(); } }} />
+        <div className="mt-2 space-y-2">
+          <div className="flex flex-col sm:flex-row gap-2">
+            <div className="flex-1 min-w-0">
+              <Input value={name} onChange={e => setName(e.target.value)} autoFocus
+                     placeholder={`Full ${noun} name`}
+                     onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); save(); } }} />
+            </div>
+            <div className="grid grid-cols-2 sm:flex gap-2 shrink-0">
+              <Button variant="secondary" onClick={() => { setAdding(false); setName(''); }}>Cancel</Button>
+              <Button onClick={save} disabled={!ready}>Add</Button>
+            </div>
           </div>
-          <div className="grid grid-cols-2 sm:flex gap-2 shrink-0">
-            <Button variant="secondary" onClick={() => { setAdding(false); setName(''); }}>Cancel</Button>
-            <Button onClick={save} disabled={name.trim().length < 3}>Add</Button>
-          </div>
+          {needsOwn && (
+            <div className="flex gap-2">
+              {['Government', 'Private'].map(o => (
+                <button key={o} type="button" onClick={() => setOwn(o.toLowerCase())}
+                        className={`px-3 py-1.5 rounded-xl border text-xs font-semibold ${own === o.toLowerCase() ? 'border-blue-600 text-blue-700 bg-blue-50' : 'border-slate-200 text-slate-600'}`}>
+                  {o}
+                </button>
+              ))}
+            </div>
+          )}
         </div>
       )}
     </div>
@@ -327,6 +344,7 @@ export default function OnboardingModal({
   const [course, setCourse] = useState(null);        // course_catalogue row
   const [year,   setYear]   = useState('');
   const [place,  setPlace]  = useState('');          // school / college / institute
+  const [placeOwnership, setPlaceOwnership] = useState('');  // government / private, for a college not listed
   const [district, setDistrict] = useState('');   // picked from the state's districts
   const [city,   setCity]   = useState('');          // typed by the student
   const [exam,   setExam]   = useState('');
@@ -608,6 +626,15 @@ export default function OnboardingModal({
       const { data } = await api.patch('/profile/', profile);
       if (!data.bool) throw new Error(data.response?.message || 'Failed to save');
 
+      // A college that is not in the list goes to the admin as a request.
+      // Never blocks entry: the name is already saved on the profile.
+      if (!isSchool && place && placeOwnership && !placeOptions.some(o => o.value === place)) {
+        await api.post('/colleges/requests', {
+          name: place, ownership: placeOwnership,
+          state: stateName, district, city: tidyCity(city),
+        }).catch(() => { /* the student's answer is saved either way */ });
+      }
+
       // The aspiration half lives in its own table — it is multi-valued.
       await api.put('/profile/goals', {
         target_exams:   showExams ? pickedExams : [],
@@ -721,12 +748,12 @@ export default function OnboardingModal({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/70 backdrop-blur-sm p-2 sm:p-4">
-      <div className="bg-white rounded-3xl shadow-2xl w-full max-w-xl flex flex-col max-h-[92vh]">
+      <div className="bg-white rounded-3xl shadow-2xl w-full max-w-xl flex flex-col max-h-[92vh] short:overflow-y-auto short:max-h-full">
 
-        <div className="text-center px-4 sm:px-8 pt-5 sm:pt-7 pb-4 shrink-0">
-          <div className="w-12 h-12 rounded-2xl mx-auto mb-3 shadow-lg overflow-hidden shrink-0"><img src="/skovo-logo-blue.jpg" alt="Skovo" className="w-full h-full object-cover" /></div>
+        <div className="text-center px-4 sm:px-8 pt-5 sm:pt-7 pb-4 short:pt-3 short:pb-2 shrink-0">
+          <div className="w-12 h-12 rounded-2xl mx-auto mb-3 shadow-lg overflow-hidden shrink-0 short:hidden"><img src="/skovo-logo-blue.jpg" alt="Skovo" className="w-full h-full object-cover" /></div>
           <h2 className="text-xl font-bold text-slate-900 mb-1">{title}</h2>
-          <p className="text-slate-500 text-sm">{subtitle}</p>
+          <p className="text-slate-500 text-sm short:hidden">{subtitle}</p>
         </div>
 
         <div className={`items-center gap-2 px-4 sm:px-8 mb-4 shrink-0 ${dobOnly ? 'hidden' : 'flex'}`}>
@@ -736,7 +763,7 @@ export default function OnboardingModal({
           ))}
         </div>
 
-        <div className="flex-1 overflow-y-auto px-4 sm:px-8 pb-2 space-y-5">
+        <div className="flex-1 overflow-y-auto px-4 sm:px-8 pb-2 space-y-5 short:flex-none short:overflow-visible">
 
           {/* ── Screen 1 — stage · state · date of birth ── */}
           {screen === 1 && (
@@ -843,7 +870,8 @@ export default function OnboardingModal({
                       label="College / institute"
                       noun="college"
                       placeholder="Select your college"
-                      options={placeOptions} value={place} onChange={setPlace} />
+                      options={placeOptions} value={place} onChange={setPlace}
+                      ownership={placeOwnership} onOwnership={setPlaceOwnership} />
                   </div>
                 </>
               )}

@@ -2770,6 +2770,10 @@ class AchieverCohortAttendance(Resource):
                     e.get('coupon_code'), e.get('discount_amount'), e.get('created_by'), achiever_id,
                 )
 
+                if not attended_now:
+                    from portal.helpers import score
+                    score.sync_activities(e.get('user_id'))
+
                 # Score signal fires only on the transition into attended. The
                 # per-item cap on the cohort id means a re-save never pays twice.
                 if attended_now:
@@ -3164,7 +3168,9 @@ def _notify_task_assigned(cohort, task_id, title, due_date):
             present = {r[0] for r in db.session.execute(text(
                 "SELECT user_id FROM cohort_enrollments WHERE cohort_id = :c AND attended = 1"),
                 {'c': cohort['id']}).fetchall()}
-            students = [s for s in students if s.get('user_id') in present]
+            # Attendance never taken: everyone enrolled has the task.
+            if present:
+                students = [s for s in students if s.get('user_id') in present]
     except Exception as e:
         logger.error(f"task {task_id}: could not list cohort {cohort.get('id')} students: {e}")
         return 0

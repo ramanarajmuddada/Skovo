@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { createPortal } from 'react-dom';
 import StatTile from '../../components/admin/StatTile';
 import { PlayCircle, PauseCircle, FilePen, Inbox, BarChart3, ChevronRight } from 'lucide-react';
 import QuestionEditor from '../../components/QuestionEditor';
@@ -475,7 +476,7 @@ function TaskModal({ open, task, cohorts, onClose, onSaved }) {
   if (!open) return null;
 
   const isQuiz = form.task_type === 'quiz';
-  const STEPS = ['Details', isQuiz ? 'Questions' : 'Rubric'];
+  const STEPS = ['Details', isQuiz ? 'Questions' : 'Rule'];
   // Closing after the task was created still has to refresh the list.
   const close = () => (created ? onSaved(editing) : onClose());
   const inputCls = 'w-full min-h-11 border border-slate-200 rounded-xl px-3 py-2.5 text-sm bg-white focus:outline-none transition-shadow';
@@ -485,7 +486,8 @@ function TaskModal({ open, task, cohorts, onClose, onSaved }) {
     </label>
   );
 
-  return (
+  // On the page root so the top bar cannot cover the top of the pop-up.
+  return createPortal(
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4" style={{ backgroundColor: 'rgba(0,0,0,0.4)' }}>
       <div className="bg-white rounded-2xl shadow-2xl w-full max-w-xl max-h-[90vh] flex flex-col">
         <div className="flex items-center justify-between gap-3 px-4 sm:px-6 py-4 border-b border-slate-100">
@@ -630,7 +632,8 @@ function TaskModal({ open, task, cohorts, onClose, onSaved }) {
           )}
         </div>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }
 

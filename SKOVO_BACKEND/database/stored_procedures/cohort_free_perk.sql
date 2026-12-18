@@ -1,4 +1,6 @@
--- SKOVO — free paid-cohort seats a free member gets.
+-- SKOVO — a student's first cohort is free, even when it has a price.
+-- Every cohort joined counts, free or paid. A cancelled or refunded booking
+-- does not, unless the student attended.
 -- Allowance is passed in from Admin → Subscriptions (pro_free_limits.free_paid_cohorts).
 -- 0 means no free perk: they pay or take Pro.
 
@@ -19,8 +21,7 @@ BEGIN
     SELECT COUNT(*) INTO v_used
       FROM `cohort_enrollments`
      WHERE `user_id` = p_user_id
-       AND `enrolled_via` = 'free_perk'
-       AND `payment_status` IN ('paid', 'free');
+       AND (`payment_status` IN ('paid', 'free') OR `attended` = 1);
 
     SELECT v_used AS used,
            v_allow AS allowance,
@@ -49,6 +50,9 @@ BEGIN
 
     START TRANSACTION;
 
+    -- Two taps on two different cohorts must not both be the first one.
+    SELECT `id` INTO v_eid FROM `users` WHERE `id` = p_user_id FOR UPDATE;
+
     SELECT `price`, `status`, `total_seats`, `filled_seats`, `deleted_at`
       INTO v_price, v_status, v_total, v_filled, v_deleted
       FROM `cohorts` WHERE `id` = p_cohort_id FOR UPDATE;
@@ -56,8 +60,7 @@ BEGIN
     SELECT COUNT(*) INTO v_used
       FROM `cohort_enrollments`
      WHERE `user_id` = p_user_id
-       AND `enrolled_via` = 'free_perk'
-       AND `payment_status` IN ('paid', 'free');
+       AND (`payment_status` IN ('paid', 'free') OR `attended` = 1);
 
     IF v_price IS NULL OR v_deleted IS NOT NULL THEN
         ROLLBACK; SELECT 0 AS ok, 'notfound' AS result, 'Cohort not found.' AS message, NULL AS enrollment_id;
