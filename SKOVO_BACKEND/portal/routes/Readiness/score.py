@@ -389,6 +389,10 @@ class ScoreUnlocks(Resource):
             # ── SP: sp_score_unlocks ─────────────────────────────────────────
             row = call_proc_one('sp_score_unlocks', user_id) or {}
             score = int(row.get('score') or 0)
+            from portal.helpers import readiness_v21 as rv
+            v21 = rv.enabled()
+            if v21:                       # the Journey Card's score, not the old engine's
+                score = int((rv.score_row(user_id) or {}).get('score') or 0)
             opp = int(row.get('opportunity_unlock_score') or 60)
 
             # The ladder is the configured levels plus the Hub gate. It used to
@@ -416,7 +420,10 @@ class ScoreUnlocks(Resource):
                 # A number and a padlock tell a student they are locked out but
                 # not how to get in, and "locked forever" is what makes them
                 # leave in week one. Ship the actual route to the next gate.
-                'next_actions': _next_actions(user_id, nxt),
+                'next_actions': ([{'event_type': a['action_key'], 'label': a['label'], 'route': '/my-score',
+                                   'points_each': a['points'], 'points_available': a['points'],
+                                   'remaining_uses': 1} for a in rv.next_actions(user_id, 4)]
+                                 if v21 else _next_actions(user_id, nxt)),
             }, status=200, bool=True)
         except Exception as e:
             logger.error(f"Error in GET /readiness/score/unlocks: {e}")

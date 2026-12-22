@@ -1,3 +1,4 @@
+from portal.helpers.helpers import readiness_score_row
 from portal.helpers.error_capture import capture_error
 import json
 import unicodedata
@@ -188,7 +189,7 @@ class MyProfile(Resource):
 
             profile   = call_proc_one('sp_profile_get_by_user', user_id)
             skills    = call_proc('sp_user_skills_by_user', user_id)
-            readiness = call_proc_one('sp_readiness_score_get', user_id)
+            readiness = readiness_score_row(user_id)
             try:
                 goals = call_proc_one('sp_student_goals_get', user_id) or {}
             except Exception:

@@ -1,3 +1,4 @@
+from portal.helpers.helpers import readiness_score_row
 from portal.helpers.error_capture import capture_error
 import json
 from flask import jsonify
@@ -30,7 +31,7 @@ class Me(Resource):
                 return jsonify(response={'message': 'User not found.'}, status=404, bool=False)
 
             profile = call_proc_one('sp_profile_get_by_user', user_id)
-            readiness = call_proc_one('sp_readiness_score_get', user_id)
+            readiness = readiness_score_row(user_id)
             hub_min = opportunity_hub_min_score()
 
             return jsonify(

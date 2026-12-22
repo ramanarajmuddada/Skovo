@@ -187,6 +187,12 @@ def readiness_level_gates():
 OPPORTUNITY_HUB_MIN_SCORE = 60
 
 
+def readiness_score_row(user_id):
+    """sp_readiness_score_get, or the Journey Card's score once v2.1 is on."""
+    from portal.helpers import readiness_v21 as rv
+    return rv.score_row(user_id)
+
+
 def opportunity_hub_min_score() -> int:
     """The live Opportunities Hub gate, from `readiness_rules`.
 

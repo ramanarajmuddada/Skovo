@@ -539,6 +539,32 @@ def next_actions(user_id, n=3, card=None):
     return out
 
 
+def score_row(user_id):
+    """The row every score screen reads (score, level, base_points ...).
+
+    v2.1 off: the old row, untouched. v2.1 on: the score is the Journey Card's, so
+    the dashboard, the Opportunity Hub gate and the profile agree with My Score; the
+    old engine's number no longer shows anywhere. Counts (cohorts, tasks) stay as they were.
+    """
+    from portal.helpers.sp import call_proc_one as _one
+    row = _one('sp_readiness_score_get', user_id)
+    if not enabled():
+        return row
+    row = dict(row or {})
+    card = active_card(user_id)
+    score = int(round(float(card.get('card_score') or card.get('earned_score') or 0))) if card else 0
+    label = 'Explorer'
+    try:
+        from portal.helpers.helpers import readiness_level_gates
+        for name, floor in readiness_level_gates():
+            if score >= floor:
+                label = name
+    except Exception:                                         # noqa: BLE001
+        pass
+    row.update(score=score, level=label, base_points=float((card or {}).get('earned_score') or 0))
+    return row
+
+
 def card_view(card, s=None, include_band=True):
     s = s or settings()
     earned = float(card.get('earned_score') or 0)

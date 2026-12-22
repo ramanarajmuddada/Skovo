@@ -1,3 +1,4 @@
+from portal.helpers.helpers import readiness_score_row
 from portal.helpers.error_capture import capture_error
 import uuid
 import datetime
@@ -103,7 +104,7 @@ class ApplicationList(Resource):
             # floor under every opportunity; an opportunity's own min_readiness_score
             # can only raise the bar further, never lower it.
             # ── SP: sp_readiness_score_get ──────────────────────────────────────
-            readiness = call_proc_one('sp_readiness_score_get', user_id)
+            readiness = readiness_score_row(user_id)
             user_score = readiness.get('score') if readiness else 0
             required_score = max(_opportunity_unlock_floor(), opp.get('min_readiness_score') or 0)
             if user_score < required_score:

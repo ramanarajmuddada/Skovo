@@ -1,3 +1,4 @@
+from portal.helpers.helpers import readiness_score_row
 from portal.helpers.error_capture import capture_error
 import json
 from flask import jsonify
@@ -64,7 +65,7 @@ class Dashboard(Resource):
             # actually changed.
             call_proc_one('sp_score_read', user_id)
             db.session.commit()
-            readiness = call_proc_one('sp_readiness_score_get', user_id)
+            readiness = readiness_score_row(user_id)
             score = readiness['score'] if readiness else 0
             level = readiness['level'] if readiness else 'Explorer'
             cohorts_done = readiness['cohorts_completed'] if readiness else 0

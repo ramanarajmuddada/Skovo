@@ -9,6 +9,7 @@ Paid flow mirrors the cohort flow: subscribe → Cashfree order → the SDK coll
 payment → verify (signature) → activate. Duration is derived server-side from the
 stored plan, so the client cannot grant itself extra months.
 """
+from portal.helpers.helpers import readiness_score_row
 from portal.helpers.error_capture import capture_error
 from portal.helpers.helpers import serialize_datetime
 import os
@@ -332,7 +333,7 @@ def _perk_state(user_id, pro):
     #    member below the floor still cannot see the hub and deserves to know
     #    that from here rather than from an empty screen.
     from portal.routes.Opportunities.opportunities import _opportunity_unlock_floor
-    score = int((call_proc_one('sp_readiness_score_get', user_id) or {}).get('score', 0) or 0)
+    score = int((readiness_score_row(user_id) or {}).get('score', 0) or 0)
     floor = int(_opportunity_unlock_floor() or 0)
     states['opportunities'] = {
         'active': pro,

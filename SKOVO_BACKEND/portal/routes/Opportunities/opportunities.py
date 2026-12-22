@@ -2,6 +2,7 @@ import re
 import json
 import math
 import datetime
+from portal.helpers.helpers import readiness_score_row
 from portal.helpers.error_capture import capture_error
 from flask import jsonify
 from flask_restx import Resource, reqparse
@@ -196,7 +197,7 @@ class OpportunityList(Resource):
             args      = list_parser.parse_args()
             user_id   = get_jwt_identity()
             # ── SP: sp_readiness_score_get ──────────────────────────────────────
-            readiness = call_proc_one('sp_readiness_score_get', user_id)
+            readiness = readiness_score_row(user_id)
             user_score = readiness.get('score') if readiness else 0
             unlock_floor = _opportunity_unlock_floor()
             level     = _get_student_level(user_id)
@@ -314,7 +315,7 @@ class OpportunityDetail(Resource):
         try:
             user_id = get_jwt_identity()
             # ── SP: sp_readiness_score_get, sp_opportunities_get ─────────────────
-            readiness = call_proc_one('sp_readiness_score_get', user_id)
+            readiness = readiness_score_row(user_id)
             user_score = readiness.get('score') if readiness else 0
 
             o = call_proc_one('sp_opportunities_get', opportunity_id)
@@ -341,7 +342,7 @@ class OpportunityShortlist(Resource):
     def get(self):
         try:
             user_id = get_jwt_identity()
-            readiness = call_proc_one('sp_readiness_score_get', user_id)
+            readiness = readiness_score_row(user_id)
             user_score = readiness.get('score') if readiness else 0
             unlock_floor = _opportunity_unlock_floor()
             # ── SP: sp_opp_shortlist_list ────────────────────────────────────
@@ -374,7 +375,7 @@ class OpportunityShortlistItem(Resource):
 
             # Saving is a free action, but the hub itself is score-gated — you
             # cannot shortlist what you are not allowed to browse.
-            readiness = call_proc_one('sp_readiness_score_get', user_id)
+            readiness = readiness_score_row(user_id)
             user_score = readiness.get('score') if readiness else 0
             required = max(_opportunity_unlock_floor(), opp.get('min_readiness_score') or 0)
             if user_score < required:
