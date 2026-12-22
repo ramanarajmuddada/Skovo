@@ -276,9 +276,10 @@ def apply_review(sub, task, status, mentor_score, mentor_notes, reviewer_id):
         try:
             from portal.helpers import readiness_v21
             if readiness_v21.enabled():
-                # Playbook v2.1: a marked cohort task is Skill evidence, paid once
-                # per cohort (+2 pass, +3 at 7/10 or above) by the Score Engine.
-                readiness_v21.award(sub.get('user_id'), 'cohort_task', (task or {}).get('cohort_id') or sub.get('id'),
+                # Playbook v2.1: a marked cohort task is Skill evidence (+2 pass,
+                # +3 at 7/10 or above) by the Score Engine, paid once per task. Keyed
+                # on the cohort, a second task in the same class paid nothing.
+                readiness_v21.award(sub.get('user_id'), 'cohort_task', sub.get('task_id') or sub.get('id'),
                                     mark=mentor_score, source='achiever', actor_id=reviewer_id)
                 db.session.commit()
                 _notify_student(sub, task, status, mentor_score, mentor_notes)

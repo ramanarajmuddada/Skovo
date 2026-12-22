@@ -166,7 +166,6 @@ export default function Notifications() {
       if (data.bool) {
         setNotifs((prev) => prev.map((n) => ({ ...n, is_read: true })));
         notifsChanged(0);
-        flash('All notifications marked as read.');
       } else flash(data.response?.message || 'Could not mark them as read.', 'error');
     } catch { flash('Could not mark them as read.', 'error'); }
     finally { setMarkingAll(false); }

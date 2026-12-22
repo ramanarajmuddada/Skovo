@@ -235,8 +235,8 @@ export default function AchieverNotifications({
                 </button>
               ))}
             </div>
-            {unread > 0 && (
-              <button onClick={markAllRead} disabled={busy}
+            {(
+              <button onClick={markAllRead} disabled={busy || unread === 0}
                 className="shrink-0 w-auto! flex items-center gap-1.5 min-h-11 px-3.5 rounded-xl text-sm font-semibold whitespace-nowrap border border-slate-200 text-slate-600 hover:border-slate-400 transition-colors disabled:opacity-50">
                 {busy ? <Loader2 size={14} className="animate-spin" /> : <CheckCheck size={14} />}
                 <span className="hidden sm:inline">Mark all read</span>
