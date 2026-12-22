@@ -116,6 +116,18 @@ const timeOf = (iso) => {
   return `${d.toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}, ${d.toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' })}`;
 };
 
+// "Mark all read" in the achiever portal also clears the list. Nothing is deleted:
+// the cut-off (newest message at that moment) is kept on this device, and only
+// messages newer than it show. Per achiever, read from their own token.
+const clearKeyFor = () => {
+  try {
+    const t = localStorage.getItem('achiever_access_token') || '';
+    const sub = JSON.parse(atob(t.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))).sub;
+    return sub ? `ach_notif_cleared_${sub}` : null;
+  } catch { return null; }
+};
+const readCleared = (key) => { try { return Number(localStorage.getItem(key)) || 0; } catch { return 0; } };
+
 /** The admin console renders this same screen with its own API client and
  *  links; every prop defaults to the achiever portal. */
 export default function AchieverNotifications({
@@ -133,6 +145,8 @@ export default function AchieverNotifications({
   const [more, setMore]       = useState(false);
   const toast = useToast();
   const navigate = useNavigate();
+  const clearKey = client === achieverApi ? clearKeyFor() : null;
+  const [clearedAt, setClearedAt] = useState(() => (clearKey ? readCleared(clearKey) : 0));
   // ?n=<id>: the notification picked in the bell, scrolled to and highlighted.
   const [params] = useSearchParams();
   const focusId = params.get('n');
@@ -184,6 +198,11 @@ export default function AchieverNotifications({
       notifsChanged(0);
       // Optimistic locally too, so the list settles even if the reload is slow.
       setItems(list => list.map(n => ({ ...n, is_read: true })));
+      if (clearKey) {
+        const newest = Math.max(clearedAt, ...items.map(n => new Date(n.created_at).getTime() || 0));
+        try { localStorage.setItem(clearKey, String(newest)); } catch { /* ignore */ }
+        setClearedAt(newest);
+      }
       load();
       toast.success('All notifications marked read');
     } catch {
@@ -215,8 +234,9 @@ export default function AchieverNotifications({
     try { await client.patch(`/notifications/${id}/read`, {}); onReadChange?.(); notifsChanged(); } catch { /* ignore */ }
   };
 
-  const unread = items.filter(n => !n.is_read).length;
-  const shown = filter === 'unread' ? items.filter(n => !n.is_read) : items;
+  const visible = clearKey ? items.filter(n => (new Date(n.created_at).getTime() || 0) > clearedAt) : items;
+  const unread = visible.filter(n => !n.is_read).length;
+  const shown = filter === 'unread' ? visible.filter(n => !n.is_read) : visible;
 
   return (
     <div className={`space-y-5 ${className}`}>
@@ -236,7 +256,7 @@ export default function AchieverNotifications({
               ))}
             </div>
             {(
-              <button onClick={markAllRead} disabled={busy || unread === 0}
+              <button onClick={markAllRead} disabled={busy || visible.length === 0}
                 className="shrink-0 w-auto! flex items-center gap-1.5 min-h-11 px-3.5 rounded-xl text-sm font-semibold whitespace-nowrap border border-slate-200 text-slate-600 hover:border-slate-400 transition-colors disabled:opacity-50">
                 {busy ? <Loader2 size={14} className="animate-spin" /> : <CheckCheck size={14} />}
                 <span className="hidden sm:inline">Mark all read</span>

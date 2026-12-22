@@ -1,5 +1,5 @@
 import useLive from '../../hooks/useLive';
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import StatTile from '../../components/admin/StatTile';
 import { PlayCircle, PauseCircle, FilePen, Inbox, BarChart3, ChevronRight } from 'lucide-react';
@@ -394,6 +394,10 @@ function TaskModal({ open, task, cohorts, onClose, onSaved }) {
   const [savedId, setSavedId] = useState(null);
   const [created, setCreated] = useState(false);
   const { lists } = useMasters(MASTER_TYPES, MASTER_FALLBACK);
+  // The page quietly reloads its cohorts when the tab is looked at again; the
+  // form must not start over because of that, so it reads them through a ref.
+  const cohortsRef = useRef(cohorts);
+  useEffect(() => { cohortsRef.current = cohorts; });
 
   useEffect(() => {
     if (!open) return;
@@ -415,8 +419,8 @@ function TaskModal({ open, task, cohorts, onClose, onSaved }) {
         }
       // One cohort and nothing to choose — preselect it. Making someone open a
       // dropdown with a single option in it is a step that teaches nothing.
-      : { ...EMPTY_FORM, cohort_id: cohorts.length === 1 ? cohorts[0].id : '' });
-  }, [open, task, cohorts]);
+      : { ...EMPTY_FORM, cohort_id: cohortsRef.current.length === 1 ? cohortsRef.current[0].id : '' });
+  }, [open, task]);
 
   const sf = (k, v) => setForm(f => ({ ...f, [k]: v }));
 
