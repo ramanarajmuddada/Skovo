@@ -688,4 +688,65 @@ BEGIN
     SELECT * FROM student_stages WHERE id = p_id;
 END$$
 
+-- Streak Points follow the activity: undo it and its points go (ledger rows are
+-- removed, so lifetime, weekly and the boards all follow). Readiness card points
+-- are not touched here. Returns how many rows were taken back.
+DROP PROCEDURE IF EXISTS `sp_spv_activity_sync`$$
+CREATE PROCEDURE `sp_spv_activity_sync`(IN p_user CHAR(36))
+BEGIN
+    DECLARE v_changed INT DEFAULT 0;
+
+    -- Community left, removed, or closed.
+    DELETE e FROM sp_events e
+     WHERE e.user_id = p_user AND e.sp_action = 'community_join'
+       AND NOT EXISTS (SELECT 1 FROM group_memberships m
+                        WHERE m.group_id = e.ref_id AND m.user_id = e.user_id AND m.status = 'active');
+    SET v_changed = v_changed + ROW_COUNT();
+
+    -- Post deleted, or its community closed.
+    DELETE e FROM sp_events e
+      JOIN group_posts p ON p.id = e.ref_id
+      LEFT JOIN `groups` g ON g.id = p.group_id
+     WHERE e.user_id = p_user AND e.sp_action = 'community_post'
+       AND (p.deleted_at IS NOT NULL OR g.deleted_at IS NOT NULL);
+    SET v_changed = v_changed + ROW_COUNT();
+
+    -- Reaction milestone (ref "<post>:<count>"): post deleted or reactions withdrawn.
+    DELETE e FROM sp_events e
+      JOIN group_posts p ON p.id = SUBSTRING_INDEX(e.ref_id, ':', 1)
+     WHERE e.user_id = p_user AND e.sp_action = 'post_reactions'
+       AND (p.deleted_at IS NOT NULL
+            OR IFNULL(p.likes_count, 0) < CAST(SUBSTRING_INDEX(e.ref_id, ':', -1) AS UNSIGNED));
+    SET v_changed = v_changed + ROW_COUNT();
+
+    -- Document deleted.
+    DELETE e FROM sp_events e
+      JOIN document_vault d ON d.id = e.ref_id AND d.user_id = e.user_id
+     WHERE e.user_id = p_user AND e.sp_action = 'document_upload' AND d.is_active = 0;
+    SET v_changed = v_changed + ROW_COUNT();
+
+    -- Profile complete needs all four vault folders to stay filled.
+    IF (SELECT COUNT(DISTINCT LOWER(category)) FROM document_vault
+         WHERE user_id = p_user AND is_active = 1
+           AND LOWER(category) IN ('id_proof', 'marksheet', 'certificate', 'resume')) < 4 THEN
+        DELETE FROM sp_events WHERE user_id = p_user AND sp_action = 'profile_complete';
+        SET v_changed = v_changed + ROW_COUNT();
+    END IF;
+
+    -- Application withdrawn.
+    DELETE e FROM sp_events e
+      JOIN opportunity_applications a ON a.id = e.ref_id
+     WHERE e.user_id = p_user AND e.sp_action = 'opportunity_apply' AND a.status = 'withdrawn';
+    SET v_changed = v_changed + ROW_COUNT();
+
+    -- Attendance unmarked, or the booking cancelled / refunded.
+    DELETE e FROM sp_events e
+      JOIN cohort_enrollments c ON c.cohort_id = e.ref_id AND c.user_id = e.user_id
+     WHERE e.user_id = p_user AND e.sp_action = 'cohort_attended'
+       AND (IFNULL(c.attended, 0) = 0 OR c.payment_status IN ('refunded', 'cancelled'));
+    SET v_changed = v_changed + ROW_COUNT();
+
+    SELECT v_changed AS changed;
+END$$
+
 DELIMITER ;

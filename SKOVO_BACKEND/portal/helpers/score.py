@@ -278,6 +278,16 @@ def used_ever(user_id):
         return {}
 
 
+def _sync_streak_points(user_id):
+    """v2.1: take back the Streak Points of anything the student has undone."""
+    row = call_proc_one('sp_spv_activity_sync', user_id) or {}
+    changed = int(row.get('changed') or 0)
+    if changed:
+        from portal.helpers import live
+        live.defer_user(user_id, ['readiness', 'dashboard', 'gamification'])
+    return changed
+
+
 def sync_vault(user_id):
     """Take back points for documents no longer in the vault. Never raises."""
     if not user_id:
@@ -285,7 +295,7 @@ def sync_vault(user_id):
     try:
         from portal.helpers import readiness_v21 as rv
         if rv.enabled():          # v2.1 keeps its own ledger
-            return 0
+            return _sync_streak_points(user_id)
         row = call_proc_one('sp_score_vault_sync', user_id) or {}
         changed = int(row.get('changed') or 0)
         if changed:
@@ -308,7 +318,7 @@ def sync_activities(user_id):
     try:
         from portal.helpers import readiness_v21 as rv
         if rv.enabled():          # v2.1 keeps its own ledger
-            return 0
+            return _sync_streak_points(user_id)
         row = call_proc_one('sp_score_activity_sync', user_id) or {}
         changed = int(row.get('changed') or 0)
         if changed:
@@ -329,6 +339,13 @@ def sync_ref(ref_id):
             " WHERE ref_id = :r OR SUBSTRING_INDEX(ref_id, ':', 1) = :r "
             "    OR SUBSTRING_INDEX(ref_id, ':', 1) IN "
             "       (SELECT id FROM group_posts WHERE group_id = :r)"), {'r': ref_id}).fetchall()
+        # v2.1 Streak Points live in sp_events.
+        users += db.session.execute(text(
+            "SELECT DISTINCT user_id FROM sp_events "
+            " WHERE ref_id = :r OR SUBSTRING_INDEX(ref_id, ':', 1) = :r "
+            "    OR SUBSTRING_INDEX(ref_id, ':', 1) IN "
+            "       (SELECT id FROM group_posts WHERE group_id = :r)"), {'r': ref_id}).fetchall()
+        users = list(dict.fromkeys(users))
         for (user_id,) in users:
             sync_activities(user_id)
         db.session.commit()
