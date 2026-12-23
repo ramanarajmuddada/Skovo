@@ -9,13 +9,15 @@ const OWNERSHIP = [
   { value: 'private', label: 'Private' },
   { value: 'government', label: 'Government' },
 ];
+const TYPES = [...OWNERSHIP, { value: 'autonomous', label: 'Autonomous' }];
 
 const when = (iso) => (iso ? new Date(iso).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }) : '');
 
 /* Approve with corrections: a student's spelling should not become the record. */
 function ApproveModal({ request, onClose, onDone }) {
   const [form, setForm] = useState({
-    name: request.name, ownership: request.ownership, city: request.city || '',
+    name: request.name, type: request.ownership,
+    ownership: request.ownership === 'autonomous' ? '' : request.ownership, city: request.city || '',
     district: request.district || '', state: request.state || '', website_url: request.website_url || '',
   });
   const [error, setError] = useState('');
@@ -25,7 +27,13 @@ function ApproveModal({ request, onClose, onDone }) {
   const approve = async () => {
     setBusy(true); setError('');
     try {
-      const { data } = await api.post(`${ADMIN}/college-requests/${request.id}/approve`, form);
+      if (form.type === 'autonomous' && !form.ownership) {
+        setError('Choose Government or Private for this autonomous college.');
+        setBusy(false);
+        return;
+      }
+      const payload = { ...form, ownership: form.type === 'autonomous' ? form.ownership : form.type };
+      const { data } = await api.post(`${ADMIN}/college-requests/${request.id}/approve`, payload);
       if (data.bool) onDone(data.response.message);
       else setError(data.response?.message || 'Could not approve.');
     } catch {
@@ -47,8 +55,12 @@ function ApproveModal({ request, onClose, onDone }) {
         <div className="sm:col-span-2">
           <Input label="College name" required value={form.name} maxLength={200} onChange={(e) => set('name', e.target.value)} />
         </div>
-        <FormSelect label="Government or Private" required value={form.ownership} options={OWNERSHIP}
-          onChange={(v) => set('ownership', v)} />
+        <FormSelect label="College type" required value={form.type} options={TYPES}
+          onChange={(v) => set('type', v)} />
+        {form.type === 'autonomous' && (
+          <FormSelect label="Government or Private" required value={form.ownership} options={OWNERSHIP}
+            onChange={(v) => set('ownership', v)} />
+        )}
         <Input label="State" value={form.state} onChange={(e) => set('state', e.target.value)} />
         <Input label="District" value={form.district} onChange={(e) => set('district', e.target.value)} />
         <Input label="City or town" value={form.city} onChange={(e) => set('city', e.target.value)} />

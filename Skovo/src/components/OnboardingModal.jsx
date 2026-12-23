@@ -161,7 +161,7 @@ function PlacePicker({ label, noun, placeholder, options, value, onChange, owner
   const [own, setOwn] = useState(ownership || '');
   const listed = options.some(o => o.value === value);
   const all = value && !listed ? [{ value, label: value }, ...options] : options;
-  // A college the admin has to approve needs to say Government or Private.
+  // A college the admin has to approve needs to say Government, Private or Autonomous.
   const needsOwn = !!onOwnership;
   const ready = name.trim().length >= 3 && (!needsOwn || !!own);
   const save = () => {
@@ -194,7 +194,7 @@ function PlacePicker({ label, noun, placeholder, options, value, onChange, owner
           </div>
           {needsOwn && (
             <div className="flex gap-2">
-              {['Government', 'Private'].map(o => (
+              {['Government', 'Private', 'Autonomous'].map(o => (
                 <button key={o} type="button" onClick={() => setOwn(o.toLowerCase())}
                         className={`px-3 py-1.5 rounded-xl border text-xs font-semibold ${own === o.toLowerCase() ? 'border-blue-600 text-blue-700 bg-blue-50' : 'border-slate-200 text-slate-600'}`}>
                   {o}

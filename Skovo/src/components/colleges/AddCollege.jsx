@@ -6,6 +6,7 @@ import { StatusBadge } from '../ui/TableComponents';
 const OWNERSHIP = [
   { value: 'private', label: 'Private' },
   { value: 'government', label: 'Government' },
+  { value: 'autonomous', label: 'Autonomous' },
 ];
 
 const EMPTY = { name: '', ownership: '', state: '', district: '', city: '', website_url: '', notes: '' };
@@ -53,7 +54,7 @@ export function AddCollegeModal({ open, onClose, onSubmitted, onPickExisting, de
 
   const submit = async () => {
     if (form.name.trim().length < 3) return setError({ field: 'name', message: 'Enter the full college name.' });
-    if (!form.ownership) return setError({ field: 'ownership', message: 'Choose Government or Private.' });
+    if (!form.ownership) return setError({ field: 'ownership', message: 'Choose Government, Private or Autonomous.' });
     if (!form.state) return setError({ field: 'state', message: 'Choose your state.' });
     if (!form.district) return setError({ field: 'district', message: 'Choose a district.' });
     setSending(true);
@@ -94,7 +95,7 @@ export function AddCollegeModal({ open, onClose, onSubmitted, onPickExisting, de
             placeholder="Full official name" error={fieldError('name')}
             onChange={(e) => set('name', e.target.value)} />
         </div>
-        <FormSelect label="Government or Private" required value={form.ownership}
+        <FormSelect label="College type" required value={form.ownership}
           options={OWNERSHIP} placeholder="Select" error={fieldError('ownership')}
           onChange={(v) => set('ownership', v)} />
         <FormSelect label="State" required value={form.state}

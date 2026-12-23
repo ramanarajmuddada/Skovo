@@ -698,8 +698,8 @@ class CollegeRequestsMine(Resource):
             if error:
                 return _fail(error, field='name')
             ownership = str(body.get('ownership') or '').lower()
-            if ownership not in college_data.OWNERSHIPS:
-                return _fail('Choose Government or Private.', field='ownership')
+            if ownership not in college_data.OWNERSHIPS + ('autonomous',):
+                return _fail('Choose Government, Private or Autonomous.', field='ownership')
 
             known = college_directory.places()
             state, district = college_directory.canonical_place(

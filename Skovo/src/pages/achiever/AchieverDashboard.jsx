@@ -426,7 +426,8 @@ export default function AchieverDashboard() {
       {/* State, guidelines and the application checklist come first. A pending
           achiever has no earnings to look at, and what they need on this screen
           is the next step — not an empty chart. */}
-      {lifecycle && !lifecycle.loading && <LifecycleBanner lifecycle={lifecycle} />}
+      {lifecycle && !lifecycle.loading && !(lifecycle.state === 'active' && !lifecycle.data?.demo_only)
+        && <LifecycleBanner lifecycle={lifecycle} />}
 
       {/* ── Filter bar ────────────────────────────────────────────────────────
         * One range, one row, above everything it governs. Inside the chart card
