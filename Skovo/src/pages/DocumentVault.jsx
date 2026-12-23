@@ -634,7 +634,7 @@ export default function DocumentVault() {
       {modal && (
         <div className="fixed inset-0 bg-black/50 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4" onClick={() => setModal(false)}>
           <div {...formDialog.panelProps}
-               className="bg-white rounded-t-2xl sm:rounded-2xl w-full max-w-md p-5 sm:p-6 space-y-4 focus:outline-none max-h-[92dvh] overflow-y-auto"
+               className="bg-white rounded-t-2xl sm:rounded-2xl w-full max-w-md p-5 sm:p-6 space-y-4 focus:outline-none max-h-[92dvh] sm:max-h-[calc(100dvh-9rem)] overflow-y-auto"
                style={{ paddingBottom: 'max(1.5rem, env(safe-area-inset-bottom))' }}
                onClick={(e) => e.stopPropagation()}>
             <h2 {...formDialog.titleProps} className="font-bold text-slate-900">{editId ? 'Edit Document' : 'Add Document'}</h2>
