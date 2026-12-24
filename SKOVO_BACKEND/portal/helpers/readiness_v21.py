@@ -92,15 +92,16 @@ def card_type_for(stage_group, sub_year):
     return None
 
 
-def stage_badge(card_type, sub_year):
-    """'Inter 1st yr', 'B.Tech Y3'... -- shown on leaderboards instead of an age."""
+def stage_badge(card_type, sub_year, degree=None):
+    """'Inter 1st yr', 'B.Tech Y3'... -- shown on leaderboards instead of an age.
+    `degree` is the student's course type (B.Tech, B.Sc) for a UG student."""
     y = _int(sub_year, 0)
     if card_type == 'class10':
         return 'Class 10'
     if card_type == 'inter':
         return f"Inter {'1st' if y <= 1 else '2nd'} yr"
     if card_type in ('degree_foundation', 'degree_readiness'):
-        return f"Degree Y{y or (1 if card_type == 'degree_foundation' else 3)}"
+        return f"{degree or 'Degree'} Y{y or (1 if card_type == 'degree_foundation' else 3)}"
     if card_type == 'skill':
         return 'Graduate'
     return None
@@ -570,7 +571,8 @@ def card_view(card, s=None, include_band=True):
     earned = float(card.get('earned_score') or 0)
     out = {'id': card['id'], 'card_type': card['card_type'], 'label': CARD_LABELS.get(card['card_type']),
            'kind': card.get('card_kind'), 'status': card.get('status'),
-           'stage_badge': stage_badge(card['card_type'], card.get('sub_year')),
+           'stage_badge': stage_badge(card['card_type'], card.get('sub_year'),
+                                      card.get('degree_type') if card.get('stage_group') == 'ug' else None),
            'earned': earned, 'completion_status': card.get('completion_status'),
            'completion_points': _int(card.get('completion_points')), 'boost_applied': bool(card.get('boost_applied')),
            'card_score': float(card.get('card_score') or 0), 'level': level_for(earned, s),

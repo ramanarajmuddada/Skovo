@@ -277,9 +277,24 @@ def state(user_id, calendar_days=35):
 BOARDS = ('weekly', 'city', 'streak', 'readiness')
 
 
-def _entry(r, rank):
+def _degrees(rows):
+    """{user_id: course type} for UG students on a board, so the badge says B.Tech, not Degree."""
+    ids = [r['user_id'] for r in rows if r.get('user_id')]
+    if not ids:
+        return {}
+    from sqlalchemy import bindparam, text
+    from portal.models import db
+    got = db.session.execute(text(
+        "SELECT user_id, degree_type FROM student_stages "
+        " WHERE status = 'active' AND stage_group = 'ug' AND user_id IN :ids").bindparams(bindparam('ids', expanding=True)),
+        {'ids': ids}).fetchall()
+    return {u: d for u, d in got if d}
+
+
+def _entry(r, rank, degrees=None):
     return {'rank': rank, 'user_id': r['user_id'], 'name': r.get('full_name'), 'avatar_url': r.get('avatar_url'),
-            'city': r.get('city'), 'stage_badge': rv.stage_badge(r.get('card_type'), r.get('sub_year')),
+            'city': r.get('city'),
+            'stage_badge': rv.stage_badge(r.get('card_type'), r.get('sub_year'), (degrees or {}).get(r['user_id'])),
             'value': float(r.get('value') or 0)}
 
 
@@ -302,7 +317,8 @@ def leaderboard(user_id, board, card_type=None, city=None):
         me = None
     else:
         return None
-    top = [_entry(r, i + 1) for i, r in enumerate(rows)]
+    degrees = _degrees(rows)
+    top = [_entry(r, i + 1, degrees) for i, r in enumerate(rows)]
     mine = next((t for t in top if t['user_id'] == user_id), None)
     if me is not None and not mine:
         mine = {'rank': rv._int(me.get('rank')), 'value': float(me.get('value') or 0), 'user_id': user_id}
