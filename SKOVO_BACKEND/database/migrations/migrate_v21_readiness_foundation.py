@@ -371,7 +371,8 @@ SP_ACTIONS = [
 SP_DEFAULTS = {
     'exam_pause_cards': ['class10', 'inter'],
     'reminder_hours': [19, 21],
-    'multiplier_steps': [{'from': 0, 'x': 1.0}, {'from': 7, 'x': 1.2}, {'from': 30, 'x': 1.5}, {'from': 100, 'x': 2.0}],
+    # The playbook's Streak Points are fixed numbers (A9): no streak multiplier.
+    'multiplier_steps': [{'from': 0, 'x': 1.0}],
     'levels': [{'name': 'Bronze', 'sp': 1000}, {'name': 'Silver', 'sp': 3000},
                {'name': 'Gold', 'sp': 7500}, {'name': 'Platinum', 'sp': 20000}],
     'milestones': {'7': 'streak_7', '30': 'streak_30', '100': 'streak_100'},
