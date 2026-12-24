@@ -119,6 +119,33 @@ def _route_v21(user_id, event_type, ref_id):
         return 0
 
 
+def replay_legacy_activity(user_id):
+    """Playbook C8: carry what a student did under the old engine into v2.1.
+
+    Everyday activity (uploads, joins, posts, attendance, applications) becomes
+    Streak Points; a shortlist becomes readiness points. Nothing else carries
+    over, because the playbook gives readiness only to checked work. Safe to run
+    again: every award is idempotent on (student, action, reference). Activity
+    the student has since undone is taken back by the sync at the end.
+    """
+    from sqlalchemy import text
+    from portal.models import db
+    from portal.helpers import readiness_v21 as rv
+    if not user_id or not rv.enabled():
+        return 0
+    kinds = list(_V21_SP) + list(_V21_READINESS)
+    rows = db.session.execute(text(
+        "SELECT event_type, ref_id FROM score_events WHERE user_id = :u AND event_type IN :k ORDER BY occurred_at"
+    ).bindparams(__import__('sqlalchemy').bindparam('k', expanding=True)), {'u': user_id, 'k': kinds}).fetchall()
+    n = 0
+    for event_type, ref_id in rows:
+        n += int(_route_v21(user_id, event_type, ref_id) or 0)
+    db.session.commit()
+    _sync_streak_points(user_id)
+    db.session.commit()
+    return n
+
+
 def award(user_id, event_type, ref_id=None, meta=None, recalc=True):
     """Append a score event, re-evaluate the student's rules, rebuild the score.
 
