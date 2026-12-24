@@ -8,6 +8,8 @@ BUCKETS = {  # clarity, skill, proof
     'degree_readiness': (7, 25, 38), 'skill': (5, 30, 35),
 }
 BANDS = {'top': (70, 30), 'strong': (60, 25), 'good': (50, 22), 'pass': (0, 18), 'not_yet': (None, 0)}
+CARRIED = {'finished_onboarding', 'completed_profile', 'uploaded_document', 'joined_community',
+           'created_community', 'attended_cohort', 'completed_cohort', 'applied_opportunity'}
 ALL = {'class10', 'inter', 'degree_foundation', 'degree_readiness', 'skill'}
 # key: (pillar, points, bonus, limit_type, limit_value, cards)
 ACTIONS = {
@@ -85,7 +87,9 @@ def test_settings(db):
 
 def test_points_list_matches_playbook(db):
     got = {r['action_key']: r for r in rows(db, "SELECT * FROM score_actions")}
-    assert set(got) == set(ACTIONS)
+    # The playbook's actions exactly, plus the old-engine points the founder asked to keep.
+    assert set(got) - set(ACTIONS) <= CARRIED
+    assert set(ACTIONS) <= set(got)
     for key, (pillar, pts, bonus, lt, lv, cards) in ACTIONS.items():
         r = got[key]
         assert (r['pillar'], r['points'], r['bonus_points'], r['limit_type'], r['limit_value']) == (pillar, pts, bonus, lt, lv), key

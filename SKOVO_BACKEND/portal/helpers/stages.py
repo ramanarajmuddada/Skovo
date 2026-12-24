@@ -100,6 +100,16 @@ def history(user_id):
     return call_proc('sp_stage_history', user_id) or []
 
 
+def _carry_onboarding(user_id, profile):
+    """Onboarding done (stage and city given): +3 on the card, once, as under the old engine."""
+    try:
+        from portal.helpers import readiness_v21
+        if readiness_v21.enabled() and (profile.get('city') or '').strip():
+            readiness_v21.award(user_id, 'finished_onboarding', user_id, source='app')
+    except Exception as e:                                   # noqa: BLE001
+        logger.error(f"stages._carry_onboarding({user_id}) failed: {e}")
+
+
 def sync_from_profile(user_id, actor_id=None):
     """Bring the student's stage in line with their saved profile.
 
@@ -120,6 +130,7 @@ def sync_from_profile(user_id, actor_id=None):
         if not current:
             call_proc_one('sp_stage_open', str(uuid.uuid4()), user_id, group, *details, None)
             readiness_v21.attach_card(user_id)
+            _carry_onboarding(user_id, profile)
             return {'action': 'opened', 'stage_group': group}
 
         # Same stage, next year keeps its Journey Card (Inter 1st -> 2nd). Only a
@@ -127,6 +138,7 @@ def sync_from_profile(user_id, actor_id=None):
         if current.get('stage_group') == group and not readiness_v21.needs_new_card(current, group, details[0]):
             call_proc_one('sp_stage_update_details', user_id, *details)
             readiness_v21.attach_card(user_id)
+            _carry_onboarding(user_id, profile)
             return {'action': 'updated', 'stage_group': group}
 
         # Switched straight back to the stage just closed: undo, don't stack.
@@ -147,6 +159,7 @@ def sync_from_profile(user_id, actor_id=None):
         if res.get('closed_stage_id'):
             fill_recap(user_id, res['closed_stage_id'])
         readiness_v21.attach_card(user_id)
+        _carry_onboarding(user_id, profile)
         return {'action': 'promoted', 'stage_group': group,
                 'closed_score': res.get('closed_score'), 'boost': float(res.get('boost') or 0)}
     except Exception as e:                                   # noqa: BLE001

@@ -100,6 +100,15 @@ _V21_SP = {
     APPLICATION_SUBMITTED: 'opportunity_apply', PROFILE_COMPLETED: 'profile_complete',
 }
 _V21_READINESS = {OPPORTUNITY_SHORTLISTED: 'shortlisted'}
+# Old-engine points the founder asked to keep counting towards readiness (on top of
+# the playbook). Same points as the old rules; the old 8-point cohort bonus is cut to
+# the 5-point step limit. Half-point rules, market rewards and the weekly bonus are not carried.
+_V21_ALSO_READINESS = {
+    DOCUMENT_UPLOADED: 'uploaded_document', COMMUNITY_JOIN: 'joined_community',
+    COMMUNITY_CREATED: 'created_community', COHORT_ATTENDED: 'attended_cohort',
+    COHORT_COMPLETED: 'completed_cohort', APPLICATION_SUBMITTED: 'applied_opportunity',
+    PROFILE_COMPLETED: 'completed_profile',
+}
 
 
 def _route_v21(user_id, event_type, ref_id):
@@ -108,9 +117,14 @@ def _route_v21(user_id, event_type, ref_id):
         from portal.helpers import readiness_v21 as rv
         if not rv.enabled():
             return None
-        if event_type in _V21_SP:
-            from portal.helpers import streak_points
-            return streak_points.award(user_id, _V21_SP[event_type], ref_id=ref_id)
+        if event_type in _V21_SP or event_type in _V21_ALSO_READINESS:
+            got = 0
+            if event_type in _V21_SP:
+                from portal.helpers import streak_points
+                got += streak_points.award(user_id, _V21_SP[event_type], ref_id=ref_id) or 0
+            if event_type in _V21_ALSO_READINESS:
+                got += (rv.award(user_id, _V21_ALSO_READINESS[event_type], ref_id, source='app') or {}).get('applied', 0)
+            return got
         if event_type in _V21_READINESS:
             return (rv.award(user_id, _V21_READINESS[event_type], ref_id, source='app') or {}).get('applied', 0)
         return 0
@@ -133,13 +147,16 @@ def replay_legacy_activity(user_id):
     from portal.helpers import readiness_v21 as rv
     if not user_id or not rv.enabled():
         return 0
-    kinds = list(_V21_SP) + list(_V21_READINESS)
+    kinds = list(_V21_SP) + list(_V21_READINESS) + list(_V21_ALSO_READINESS) + ['m_onboarding_done_active']
     rows = db.session.execute(text(
         "SELECT event_type, ref_id FROM score_events WHERE user_id = :u AND event_type IN :k ORDER BY occurred_at"
     ).bindparams(__import__('sqlalchemy').bindparam('k', expanding=True)), {'u': user_id, 'k': kinds}).fetchall()
     n = 0
     for event_type, ref_id in rows:
-        n += int(_route_v21(user_id, event_type, ref_id) or 0)
+        if event_type == 'm_onboarding_done_active':
+            n += int((rv.award(user_id, 'finished_onboarding', user_id, source='app') or {}).get('applied', 0))
+        else:
+            n += int(_route_v21(user_id, event_type, ref_id) or 0)
     db.session.commit()
     _sync_streak_points(user_id)
     db.session.commit()
