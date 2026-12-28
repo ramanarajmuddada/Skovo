@@ -370,8 +370,8 @@ def band_from_grade(raw, board=None):
 
 
 def apply_result(card_id, band, actor_id, doc_id=None):
-    """Desk confirmed a result band (or a Skill Card offer, band='offer').
-    Pending for fails; boost one band up at 65+ earned; a newer result only ever raises it."""
+    """Desk confirmed a result (or a Skill Card offer, band='offer').
+    A fail stays pending; any verified pass gives the full completion points."""
     s = settings()
     card = call_proc_one('sp_rv_card_get', card_id)
     if not card:
@@ -391,14 +391,9 @@ def apply_result(card_id, band, actor_id, doc_id=None):
             call_proc_one('sp_rv_card_save', card_id, None, 'pending', band, 0, 0, doc_id)
             refresh_index(card['user_id'], s)
             return {'result': 'pending', 'points': 0}
-        passing = [b for b in ordered if not b.get('is_pending')]
-        i = passing.index(row)
+        # Founder decision (28 Dec 2026): a verified degree completion marks memo gives the full 30.
         boost = 0
-        if card.get('card_kind') == 'worked' and float(card.get('earned_score') or 0) >= _int(s.get('boost_threshold'), 65):
-            j = max(0, i - _int(s.get('boost_bands'), 1))
-            boost = 1 if j != i else 0
-            row = passing[j]
-        pts, status = min(_int(row['points']), _int(s.get('completion_max'), 30)), 'awarded'
+        pts, status = _int(s.get('completion_max'), 30), 'awarded'
     if card.get('completion_status') == 'awarded' and pts <= _int(card.get('completion_points')):
         return {'result': 'kept', 'points': _int(card['completion_points'])}
     call_proc_one('sp_rv_card_save', card_id, None, status, band, boost, pts, doc_id)

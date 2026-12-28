@@ -4,7 +4,6 @@ import {
 } from 'lucide-react';
 import { api } from '../../services/api';
 import { Card, PageHeader, StudentPage, Modal, useToast, ToastProvider } from '../ui/index.jsx';
-import FormSelect from '../ui/FormSelect';
 import ReadinessTasks from './ReadinessTasks';
 import useLive from '../../hooks/useLive';
 
@@ -392,37 +391,23 @@ function PastCards({ cards }) {
 
 function ProofModal({ open, onClose, onDone }) {
   const toast = useToast();
-  const [actions, setActions] = useState([]);
   const [form, setForm] = useState({});
   const [saving, setSaving] = useState(false);
-  useEffect(() => {
-    if (!open) return;
-    api.get('/readiness/v21/actions').then(({ data }) => data?.bool && setActions(
-      (data.response.actions || []).filter((a) => a.checked_by !== 'app' && a.checked_by !== 'employer'),
-    )).catch(() => {});
-  }, [open]);
   const submit = async () => {
     setSaving(true);
     try {
-      const { data } = await api.post('/readiness/v21/evidence', form);
+      const { data } = await api.post('/readiness/v21/evidence', { ...form, action_key: 'certificate' });
       if (data?.bool) { toast.success(msgOf(data, 'Sent for checking.')); onDone(); } else toast.error(msgOf(data, 'Could not submit.'));
     } catch { toast.error('Could not submit.'); }
     setSaving(false);
   };
-  const picked = actions.find((a) => a.action_key === form.action_key);
   return (
     <Modal isOpen={open} onClose={onClose} title="Submit proof"
-           footer={<button type="button" disabled={saving || !form.action_key || !form.url} onClick={submit}
+           footer={<button type="button" disabled={saving || !form.url} onClick={submit}
                            className="min-h-11 w-full sm:w-auto px-5 rounded-xl bg-violet-600 text-white text-sm font-semibold disabled:opacity-50">Send for checking</button>}>
       <div className="space-y-3 text-sm">
         <label className="block">
-          <span className="text-xs font-semibold text-slate-600">What did you do?</span>
-          <FormSelect value={form.action_key || ''} onChange={(v) => setForm({ ...form, action_key: v })} placeholder="Choose"
-                      options={actions.map((a) => ({ value: a.action_key, label: `${a.label} (+${a.points})` }))} />
-        </label>
-        {picked?.evidence && <p className="text-xs text-slate-500">Needed: {picked.evidence}</p>}
-        <label className="block">
-          <span className="text-xs font-semibold text-slate-600">Link to your proof (certificate, project, results page)</span>
+          <span className="text-xs font-semibold text-slate-600">Link to your certificate</span>
           <input value={form.url || ''} onChange={(e) => setForm({ ...form, url: e.target.value })} placeholder="https://"
                  className="mt-1 w-full min-h-11 rounded-xl border border-slate-200 px-3" aria-label="Proof link" />
         </label>
