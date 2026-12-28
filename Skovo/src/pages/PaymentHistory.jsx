@@ -176,7 +176,7 @@ export default function PaymentHistory() {
 
   if (loading) {
     return (
-      <StudentPage narrow className="space-y-3">
+      <StudentPage narrow className="space-y-3 px-6 sm:px-10 lg:px-12">
         <SkeletonCard /><SkeletonCard /><SkeletonCard />
       </StudentPage>
     );
@@ -184,14 +184,14 @@ export default function PaymentHistory() {
 
   if (failed) {
     return (
-      <StudentPage narrow>
+      <StudentPage narrow className="px-6 sm:px-10 lg:px-12">
         <ErrorState title="Could not load your payments" onRetry={load} />
       </StudentPage>
     );
   }
 
   return (
-    <StudentPage narrow>
+    <StudentPage narrow className="px-6 sm:px-10 lg:px-12">
       <PageHeader
         title="Payments"
         subtitle="Every payment you have made, and where each one stands."
