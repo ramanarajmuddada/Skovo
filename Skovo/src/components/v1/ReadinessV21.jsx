@@ -93,9 +93,9 @@ function StreakScreen() {
     } catch { toast.error('Could not pause.'); }
   };
 
-  if (!streak) return <StudentPage narrow><p className="text-sm text-slate-400">Loading…</p></StudentPage>;
+  if (!streak) return <StudentPage><p className="text-sm text-slate-400">Loading…</p></StudentPage>;
   return (
-    <StudentPage narrow>
+    <StudentPage>
       <PageHeader title="Streak" subtitle="Open Skovo for 30 seconds every day to keep your streak. Streak Points never change your Readiness Score." />
       <div className="space-y-4">
         <StreakCard s={streak} onPause={pause} />
@@ -136,12 +136,12 @@ function ReadinessScreen() {
     api.get('/readiness/v21/score/history').then(({ data }) => data?.bool && setHistory(data.response.events || [])).catch(() => {});
   };
 
-  if (!score) return <StudentPage narrow><p className="text-sm text-slate-400">Loading…</p></StudentPage>;
+  if (!score) return <StudentPage><p className="text-sm text-slate-400">Loading…</p></StudentPage>;
   const c = score.card;
   const t = score.thresholds;
 
   return (
-    <StudentPage narrow>
+    <StudentPage>
       <PageHeader title="My Readiness"
                   subtitle="Readiness grows only from checked work. Your streak and Streak Points grow from showing up every day." />
       {!c ? (
@@ -476,7 +476,7 @@ export function LeaderboardV21() {
   const data = loaded.board === board ? loaded.data : null;
   const unit = board === 'streak' ? 'days' : board === 'readiness' ? '/ 70' : 'SP';
   return (
-    <StudentPage narrow>
+    <StudentPage>
       <PageHeader title="Leaderboard" subtitle="Weekly boards reset every Monday. Readiness boards show earned points only — never marks." />
       <div role="tablist" className="grid grid-cols-2 sm:flex gap-1 p-1 rounded-2xl bg-slate-100 mb-4">
         {BOARDS.map((b) => (

@@ -59,7 +59,7 @@ export default function Referrals() {
   };
 
   return (
-    <div className="max-w-2xl mx-auto px-4 py-8 space-y-6">
+    <div className="max-w-2xl p-4 sm:p-6 lg:p-8 space-y-6">
 
       {/* Header */}
       <div>

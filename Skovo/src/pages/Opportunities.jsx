@@ -14,7 +14,7 @@ import { MapPin, Lock, Briefcase, Target, TrendingUp, Sparkles, Crown, Bookmark,
 function HubLocked({ gate }) {
   const pct = Math.min(100, Math.round((gate.your_score / gate.required_score) * 100));
   return (
-    <Card className="p-5 sm:p-10 text-center max-w-xl mx-auto">
+    <Card className="p-5 sm:p-10 text-center max-w-xl">
       <div className="w-14 h-14 rounded-2xl bg-slate-100 text-slate-400 flex items-center justify-center mx-auto">
         <Lock size={24} />
       </div>
