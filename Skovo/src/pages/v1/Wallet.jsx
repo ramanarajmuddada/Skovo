@@ -40,7 +40,7 @@ export default function Wallet() {
 
   return (
     <StudentPage>
-      <div className="space-y-5 max-w-3xl">
+      <div className="space-y-5">
         <div>
           <h1 className="text-2xl font-black text-slate-900">Wallet &amp; refunds</h1>
           <p className="text-sm text-slate-500 mt-0.5">Your wallet balance and every refund, step by step.</p>
