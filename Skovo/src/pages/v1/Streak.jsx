@@ -5,8 +5,8 @@ import { Flame, Zap, Snowflake, UserPlus, Users, Trophy, X, Share2, Copy, QrCode
 import { api } from '../../services/api';
 import { useToast, StudentPage, Modal } from '../../components/ui/index.jsx';
 import { ConfirmModal } from '../../components/ui/TableComponents';
-import { Navigate } from 'react-router-dom';
 import { useReadinessV21 } from '../../components/v1/readinessV21Hooks';
+import { StreakV21 } from '../../components/v1/ReadinessV21';
 
 // Keys are what streak_days.kind actually stores. The map used kept / frozen /
 // restored, which never matched 'action' / 'freeze', so every day drew grey.
@@ -388,6 +388,6 @@ function LegacyStreak() {
 /** v2.1: the one day streak lives on My Readiness; buddies, groups and freezes are retired. */
 export default function Streak() {
   const v21 = useReadinessV21();
-  if (v21 === null) return null;
-  return v21 ? <Navigate to="/my-score" replace /> : <LegacyStreak />;
+  if (v21 === null) return <StudentPage><p className="text-sm text-slate-400">Loading…</p></StudentPage>;
+  return v21 ? <StreakV21 /> : <LegacyStreak />;
 }

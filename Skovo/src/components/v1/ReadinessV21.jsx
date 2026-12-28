@@ -33,6 +33,80 @@ export default function ReadinessV21() {
   return <ToastProvider duration={4000}><ReadinessScreen /></ToastProvider>;
 }
 
+// The Streak page: the day streak, Streak Points, calendar, weekly plan and streak board.
+export function StreakV21() {
+  return <ToastProvider duration={4000}><StreakScreen /></ToastProvider>;
+}
+
+const DAY_KIND = {
+  open:  { cls: 'bg-orange-500', label: 'Kept' },
+  save:  { cls: 'bg-sky-400',    label: 'Saved' },
+  pause: { cls: 'bg-violet-500', label: 'Paused' },
+  exam:  { cls: 'bg-violet-400', label: 'Exam break' },
+};
+
+function StreakCalendar({ days }) {
+  const kinds = Object.fromEntries((days || []).map((d) => [d.day, d.kind]));
+  let today = new Date();
+  try { today = new Date(`${new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date())}T00:00:00`); } catch { /* old browser */ }
+  const cells = [];
+  for (let i = 34; i >= 0; i -= 1) {
+    const d = new Date(today); d.setDate(d.getDate() - i);
+    const iso = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    cells.push({ iso, kind: kinds[iso] });
+  }
+  return (
+    <Card className="p-4">
+      <p className="text-sm font-bold text-slate-800 mb-2">Last 5 weeks</p>
+      <div className="grid grid-cols-7 gap-1.5">
+        {cells.map((c) => (
+          <div key={c.iso} title={`${c.iso}${c.kind ? ` · ${(DAY_KIND[c.kind] || {}).label || c.kind}` : ''}`}
+               className={`aspect-square rounded-lg ${(DAY_KIND[c.kind] || { cls: 'bg-slate-200' }).cls}`} />
+        ))}
+      </div>
+      <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-[11px] text-slate-500">
+        {Object.values(DAY_KIND).map((k) => (
+          <span key={k.label} className="inline-flex items-center gap-1.5"><i className={`w-2.5 h-2.5 rounded ${k.cls}`} />{k.label}</span>
+        ))}
+        <span className="inline-flex items-center gap-1.5"><i className="w-2.5 h-2.5 rounded bg-slate-200" />Missed</span>
+      </div>
+    </Card>
+  );
+}
+
+function StreakScreen() {
+  const toast = useToast();
+  const [streak, setStreak] = useState(null);
+  const [plan, setPlan] = useState(null);
+
+  const load = useCallback(() => {
+    api.get('/readiness/v21/streak/current').then(({ data }) => data?.bool && setStreak(data.response)).catch(() => {});
+    api.get('/readiness/v21/weekly-plan').then(({ data }) => data?.bool && setPlan(data.response)).catch(() => {});
+  }, []);
+  useEffect(() => { load(); }, [load]);
+  useLive(['readiness', 'gamification'], load);
+
+  const pause = async () => {
+    try {
+      const { data } = await api.post('/readiness/v21/streak/pause');
+      if (data?.bool) { toast.success(`Streak paused until ${fmtDate(data.response.paused_until)}.`); load(); }
+      else toast.error(msgOf(data, 'Could not pause.'));
+    } catch { toast.error('Could not pause.'); }
+  };
+
+  if (!streak) return <StudentPage narrow><p className="text-sm text-slate-400">Loading…</p></StudentPage>;
+  return (
+    <StudentPage narrow>
+      <PageHeader title="Streak" subtitle="Open Skovo for 30 seconds every day to keep your streak. Streak Points never change your Readiness Score." />
+      <div className="space-y-4">
+        <StreakCard s={streak} onPause={pause} />
+        <StreakCalendar days={streak.calendar} />
+        {plan && <WeeklyPlan plan={plan} />}
+      </div>
+    </StudentPage>
+  );
+}
+
 function ReadinessScreen() {
   const toast = useToast();
   const [score, setScore] = useState(null);
