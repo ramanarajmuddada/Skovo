@@ -421,7 +421,7 @@ function PostsPanel({ group, onClose, onMessage, flash, onDeleted }) {
             <h2 className="font-bold text-slate-900 truncate">{group.name}</h2>
             {group.category && <p className="text-xs text-slate-400 mt-0.5">{group.category}</p>}
           </div>
-          <button onClick={onClose} aria-label="Close" className="min-h-11 min-w-11 p-2 text-slate-400 hover:text-slate-600 rounded-xl hover:bg-slate-100 transition-colors">
+          <button onClick={onClose} aria-label="Close" className="inline-flex items-center justify-center shrink-0 min-h-11 min-w-11 p-2 text-slate-400 hover:text-slate-600 rounded-xl hover:bg-slate-100 transition-colors">
             <X size={18} />
           </button>
         </div>
