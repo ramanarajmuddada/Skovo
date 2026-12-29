@@ -749,4 +749,27 @@ BEGIN
     SELECT v_changed AS changed;
 END$$
 
+-- Readiness card points follow the activity too: a document deleted from the vault
+-- or a community you created that was deleted takes its points back off the card.
+-- Only these two actions. Returns how many ledger rows were taken back.
+DROP PROCEDURE IF EXISTS `sp_rv_activity_sync`$$
+CREATE PROCEDURE `sp_rv_activity_sync`(IN p_user CHAR(36))
+BEGIN
+    DECLARE v_changed INT DEFAULT 0;
+
+    DELETE e FROM score_events e
+      LEFT JOIN document_vault d ON d.id = SUBSTRING_INDEX(e.ref_id, ':', 1) AND d.user_id = e.user_id
+     WHERE e.user_id = p_user AND e.event_type = 'uploaded_document'
+       AND (d.id IS NULL OR d.is_active = 0);
+    SET v_changed = v_changed + ROW_COUNT();
+
+    DELETE e FROM score_events e
+      LEFT JOIN `groups` g ON g.id = SUBSTRING_INDEX(e.ref_id, ':', 1)
+     WHERE e.user_id = p_user AND e.event_type = 'created_community'
+       AND (g.id IS NULL OR g.deleted_at IS NOT NULL);
+    SET v_changed = v_changed + ROW_COUNT();
+
+    SELECT v_changed AS changed;
+END$$
+
 DELIMITER ;

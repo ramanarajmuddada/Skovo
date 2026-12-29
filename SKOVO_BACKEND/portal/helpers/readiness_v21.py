@@ -291,6 +291,17 @@ def award(user_id, action_key, ref_id, *, mark=None, source='app', actor_id=None
             'release_at': release.isoformat() if saved and release else None, 'pillar': pillar}
 
 
+def activity_sync(user_id):
+    """Take readiness points back for a deleted document or deleted community the
+    student created, then rebuild their cards. Returns how many rows were taken back."""
+    changed = _int((call_proc_one('sp_rv_activity_sync', user_id) or {}).get('changed'))
+    if changed:
+        for c in call_proc('sp_rv_cards_for_user', user_id) or []:
+            recompute_card(c['id'])
+        refresh_index(user_id)
+    return changed
+
+
 def release_saved(now=None):
     """Nightly: apply saved points whose card month has arrived, within that
     month's limit. Anything that still does not fit moves to the next month."""

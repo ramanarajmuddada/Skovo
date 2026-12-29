@@ -325,7 +325,8 @@ def used_ever(user_id):
 def _sync_streak_points(user_id):
     """v2.1: take back the Streak Points of anything the student has undone."""
     row = call_proc_one('sp_spv_activity_sync', user_id) or {}
-    changed = int(row.get('changed') or 0)
+    from portal.helpers import readiness_v21 as rv
+    changed = int(row.get('changed') or 0) + rv.activity_sync(user_id)
     if changed:
         from portal.helpers import live
         live.defer_user(user_id, ['readiness', 'dashboard', 'gamification'])
