@@ -300,7 +300,10 @@ def verify_webhook_signature(raw_body, signature, timestamp, kind='payment'):
     # Reject stale deliveries even when the signature is valid — a captured
     # request replayed later must not re-confirm an order.
     try:
-        age = abs(time.time() - float(timestamp))
+        ts = float(timestamp)
+        if ts > 1e11:             # Cashfree sends milliseconds; the signature still uses the raw value
+            ts /= 1000.0
+        age = abs(time.time() - ts)
     except (TypeError, ValueError):
         return False
     if age > WEBHOOK_MAX_AGE_SECONDS:

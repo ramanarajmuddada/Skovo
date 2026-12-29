@@ -49,7 +49,7 @@ export default function PaymentResult() {
     const check = async () => {
       let state = null;
       try {
-        const { data } = await api.get(`/payments/orders/${orderId}`);
+        const { data } = await api.get(`/payments/orders/${orderId}?returned=1`);
         if (!live) return;
         if (data.bool) { setOrder(data.response); setError(''); state = outcome(data.response); }
         else setError(data.response?.message || 'Could not check this payment.');

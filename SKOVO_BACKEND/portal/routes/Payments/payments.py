@@ -57,6 +57,15 @@ class PaymentOrderStatus(Resource):
                 status = _reconcile(order_id, row[1], row[2]) or status
                 if status not in TERMINAL:
                     attempt = _last_attempt(row[1])
+                    # The result page sends returned=1: the student has left the checkout.
+                    # No attempt at all by then (and not a seconds-old order) means they backed out.
+                    from flask import request as _rq
+                    if attempt is None and _rq.args.get('returned') == '1':
+                        age = db.session.execute(text(
+                            "SELECT TIMESTAMPDIFF(SECOND, created_at, UTC_TIMESTAMP()) FROM payment_orders WHERE id = :i"
+                        ), {'i': order_id}).scalar()
+                        if age is not None and age >= 20:
+                            attempt = 'cancelled'
                     if attempt == 'cancelled':
                         # The student backed out at checkout: note it so Payments
                         # shows it. The order and its hold are left as they are.
