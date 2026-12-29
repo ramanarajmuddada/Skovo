@@ -10,7 +10,8 @@ def _order(db, user, status, reason=None):
     oid = str(uuid.uuid4())
     db.session.execute(text(
         "INSERT INTO payment_orders (id, order_no, kind, student_id, currency, gross, discount, status, failure_reason, "
-        "created_at, updated_at) VALUES (:i, :n, 'subscription', :u, 'INR', 100, 0, :s, :r, UTC_TIMESTAMP(), UTC_TIMESTAMP())"),
+        "commission_rate, platform_fee, achiever_earning, created_at, updated_at) "
+        "VALUES (:i, :n, 'subscription', :u, 'INR', 100, 0, :s, :r, 0, 0, 0, UTC_TIMESTAMP(), UTC_TIMESTAMP())"),
         {'i': oid, 'n': f'CT-{oid[:12].upper()}', 'u': user, 's': status, 'r': reason})
     db.session.commit()
     return oid
