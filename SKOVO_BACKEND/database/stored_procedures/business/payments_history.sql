@@ -45,7 +45,11 @@ BEGIN
         o.id,
         o.order_no,
         o.kind,
-        o.status,
+        -- A payment the student cancelled at checkout (never charged) reads as
+        -- 'cancelled'. Paid / refunded orders keep their own status.
+        CASE WHEN o.status IN ('created','pending','failed','expired')
+                  AND (o.failure_reason = 'cancelled_by_user' OR o.failure_reason LIKE '%USER_DROPPED%')
+             THEN 'cancelled' ELSE o.status END AS status,
         o.currency,
         -- `gross` is misleadingly named: sp_payment_order_open is called with
         -- (rate - discount), so gross already has the discount applied and IS
@@ -89,7 +93,7 @@ BEGIN
       -- 'created' orders are checkout attempts the student abandoned before
       -- the gateway was ever opened. Showing them makes the history read as a
       -- list of failures rather than a list of purchases.
-      AND o.status <> 'created'
+      AND (o.status <> 'created' OR o.failure_reason = 'cancelled_by_user')
     ORDER BY o.created_at DESC
     LIMIT p_limit OFFSET p_offset;
 END$$
@@ -112,10 +116,12 @@ BEGIN
         -- SUM over no rows is NULL, not 0 — a student with no orders would
         -- otherwise get `null` where the screen expects a count.
         COALESCE(SUM(o.status = 'pending'), 0)                      AS pending,
-        COALESCE(SUM(o.status = 'failed'), 0)                       AS failed
+        COALESCE(SUM(o.status = 'failed'
+                     AND IFNULL(o.failure_reason, '') NOT LIKE '%USER_DROPPED%'
+                     AND IFNULL(o.failure_reason, '') <> 'cancelled_by_user'), 0) AS failed
     FROM `payment_orders` o
     WHERE o.student_id = p_student_id
-      AND o.status <> 'created';
+      AND (o.status <> 'created' OR o.failure_reason = 'cancelled_by_user');
 END$$
 
 DELIMITER ;

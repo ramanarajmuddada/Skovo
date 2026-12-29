@@ -57,6 +57,14 @@ class PaymentOrderStatus(Resource):
                 status = _reconcile(order_id, row[1], row[2]) or status
                 if status not in TERMINAL:
                     attempt = _last_attempt(row[1])
+                    if attempt == 'cancelled':
+                        # The student backed out at checkout: note it so Payments
+                        # shows it. The order and its hold are left as they are.
+                        db.session.execute(text(
+                            "UPDATE payment_orders SET failure_reason = 'cancelled_by_user' "
+                            "WHERE id = :i AND status IN ('created','pending') AND failure_reason IS NULL"
+                        ), {'i': order_id})
+                        db.session.commit()
 
             return jsonify(response={
                 'order_id':   row[0],

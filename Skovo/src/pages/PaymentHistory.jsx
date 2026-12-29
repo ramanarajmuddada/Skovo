@@ -47,6 +47,8 @@ const STATUS = {
                note: 'Still confirming with the bank. If money left your account it will either complete or be returned automatically.' },
   failed:    { label: 'Failed',    Icon: XCircle,      cls: 'bg-red-50 text-red-700 border-red-200',
                note: 'You were not charged. If your bank shows a debit it is a hold, and it drops off on its own.' },
+  cancelled: { label: 'Cancelled', Icon: XCircle,      cls: 'bg-slate-100 text-slate-600 border-slate-200',
+               note: 'You cancelled this payment. You were not charged.' },
   expired:   { label: 'Not paid',  Icon: XCircle,      cls: 'bg-slate-100 text-slate-600 border-slate-200',
                note: 'The checkout timed out before payment completed. You were not charged.' },
 };
