@@ -120,10 +120,10 @@ class InitApp:
                 APP.logger.warning(f"rate limiter not initialized: {_rl_err}")
 
             # ── Realtime whiteboard (Socket.IO) ─────────────────────────────────
-            from portal.whiteboard_socket import socketio
+            from portal.whiteboard_socket import socketio, _MESSAGE_QUEUE
             from portal import community_socket  # noqa: F401  (registers community chat events)
             from portal import live_socket  # noqa: F401  (live data updates)
-            socketio.init_app(APP)
+            socketio.init_app(APP, **({'message_queue': _MESSAGE_QUEUE} if _MESSAGE_QUEUE else {}))
             APP.socketio = socketio
             APP.logger.info("Socket.IO initialized (whiteboard, community chat)")
 

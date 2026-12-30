@@ -43,10 +43,15 @@ _MESSAGE_QUEUE = (
     or None
 )
 
+# The queue is handed over in `init_app` (portal/__init__.py), NOT here. A
+# message_queue given to the constructor makes Flask-SocketIO build its server
+# straight away; the handlers below then attach to that early server, and
+# `init_app` builds a second one that has none of them -- every event
+# (join_board, join_community, join_live, the connect check) was silently
+# dropped and the whiteboard sat on "Opening whiteboard..." for ever.
 socketio = SocketIO(
     cors_allowed_origins="*",
     async_mode=_ASYNC_MODE,
-    message_queue=_MESSAGE_QUEUE,
 )
 
 if _MESSAGE_QUEUE:
