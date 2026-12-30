@@ -29,7 +29,8 @@ async function send(path, payload) {
 const lines = (s) => (s || '').split(/[\n,]/).map((x) => x.trim()).filter(Boolean);
 
 // Finished by doing it elsewhere in the app: shown as completed and switched off.
-const ACTIVITY = ['finished_onboarding', 'completed_profile', 'uploaded_document', 'joined_community', 'created_community'];
+const ACTIVITY = ['finished_onboarding', 'completed_profile', 'uploaded_document', 'joined_community', 'created_community',
+  'attended_cohort', 'applied_opportunity'];
 
 function isDone(t, meta) {
   const k = t.action_key;

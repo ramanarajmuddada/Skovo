@@ -111,7 +111,8 @@ def _award(user_id, card, key, ref, label):
 
 # ── the list of tasks and where the student is ──────────────────────────────
 
-ACTIVITY_KEYS = ('finished_onboarding', 'completed_profile', 'uploaded_document', 'joined_community', 'created_community')
+ACTIVITY_KEYS = ('finished_onboarding', 'completed_profile', 'uploaded_document', 'joined_community', 'created_community',
+                 'attended_cohort', 'applied_opportunity')
 
 
 def catalogue(user_id):
