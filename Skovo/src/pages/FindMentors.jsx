@@ -1,6 +1,7 @@
 import { useMasters } from '../hooks/useMasters';
 import FormSelect from '../components/ui/FormSelect';
 import React, { useEffect, useState } from 'react';
+import ReactDOM from 'react-dom';
 import WalletToggle from '../components/v1/WalletToggle';
 import CancellationRules from '../components/v1/CancellationRules';
 import PriceRange from '../components/ui/PriceRange';
@@ -279,7 +280,7 @@ export function BookModal({ mentor, onClose, onBooked, initialOffering }) {
     } catch { setError('Connection error.'); setSaving(false); }
   };
 
-  return (
+  return ReactDOM.createPortal(
     <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4">
       <div className="absolute inset-0 bg-black/50" onClick={onClose} />
       <div className="relative bg-white shadow-2xl w-full max-w-lg overflow-hidden flex flex-col
@@ -506,7 +507,8 @@ export function BookModal({ mentor, onClose, onBooked, initialOffering }) {
           </button>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }
 
