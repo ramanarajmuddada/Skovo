@@ -34,15 +34,8 @@ def test_old_uploads_and_onboarding_replay(db, user, v21):  # noqa: F811
     assert _sp(db, user) == 10               # a document deleted since is not counted
 
 
-def test_old_points_count_towards_readiness(db, user, v21):  # noqa: F811
+def test_old_activity_earns_no_readiness(db, user, v21):  # noqa: F811
     from portal.helpers import readiness_v21 as rv
-    db.session.execute(text("DELETE FROM score_actions WHERE action_key='finished_onboarding'"))
-    for k, pillar, pts, lt, lv in [('finished_onboarding', 'clarity', 3, 'per_card', 1), ('uploaded_document', 'proof', 2, 'per_card', 5)]:
-        db.session.execute(text(
-            "INSERT IGNORE INTO score_actions (action_key,label,evidence,card_types,pillar,points,limit_type,limit_value,checked_by,is_employer,sort_order) "
-            "VALUES (:k,:k,'x',:c,:p,:pts,:lt,:lv,'app',0,900)"),
-            {'k': k, 'c': '["class10","inter","degree_foundation","degree_readiness","skill"]', 'p': pillar, 'pts': pts, 'lt': lt, 'lv': lv})
-    db.session.commit()
     from tests.test_readiness_v21_tasks import _open
     _open(db, user, 'ug', '1')
     rv.attach_card(user)
@@ -55,5 +48,5 @@ def test_old_points_count_towards_readiness(db, user, v21):  # noqa: F811
     score.replay_legacy_activity(user)
     score.replay_legacy_activity(user)                     # again: nothing is paid twice
     card = rv.active_card(user)
-    assert float(card['earned_score']) == 5.0              # onboarding +3, one upload +2
-    assert rv.score_row(user)['score'] == 5
+    assert float(card['earned_score']) == 0.0              # playbook rule 1: activity is Streak Points only
+    assert rv.score_row(user)['score'] == 0

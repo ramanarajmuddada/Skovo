@@ -28,10 +28,6 @@ async function send(path, payload) {
 
 const lines = (s) => (s || '').split(/[\n,]/).map((x) => x.trim()).filter(Boolean);
 
-// Finished by doing it elsewhere in the app: shown as completed and switched off.
-const ACTIVITY = ['finished_onboarding', 'completed_profile', 'uploaded_document', 'joined_community', 'created_community',
-  'attended_cohort', 'applied_opportunity'];
-
 function isDone(t, meta) {
   const k = t.action_key;
   if (k === 'interest_check') return !!meta.interest_result;
@@ -43,7 +39,6 @@ function isDone(t, meta) {
   if (k === 'career_plan') return meta.has_career_plan;
   if (k === 'portfolio') return meta.has_portfolio;
   if (k === 'skill_roadmap') return !!meta.roadmap?.milestones?.some((m) => m.done);
-  if (ACTIVITY.includes(k)) return (meta.earned || []).includes(k);
   return false;
 }
 
@@ -90,8 +85,7 @@ export default function ReadinessTasks({ onChanged }) {
       <ul className="divide-y divide-slate-100">
         {data.tasks.filter((t) => !isHidden(t, meta)).map((t) => {
           const finished = isDone(t, meta);
-          const blocked = (t.action_key === 'goal_update' && !meta.goal) || (t.action_key === 'domain_change' && !meta.domain)
-                          || (ACTIVITY.includes(t.action_key) && finished);
+          const blocked = (t.action_key === 'goal_update' && !meta.goal) || (t.action_key === 'domain_change' && !meta.domain);
           return (
             <li key={t.action_key}>
               <button type="button" disabled={blocked} onClick={() => setOpen(t)}

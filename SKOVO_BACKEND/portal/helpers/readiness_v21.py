@@ -291,17 +291,6 @@ def award(user_id, action_key, ref_id, *, mark=None, source='app', actor_id=None
             'release_at': release.isoformat() if saved and release else None, 'pillar': pillar}
 
 
-def activity_sync(user_id):
-    """Take readiness points back for a deleted document or deleted community the
-    student created, then rebuild their cards. Returns how many rows were taken back."""
-    changed = _int((call_proc_one('sp_rv_activity_sync', user_id) or {}).get('changed'))
-    if changed:
-        for c in call_proc('sp_rv_cards_for_user', user_id) or []:
-            recompute_card(c['id'])
-        refresh_index(user_id)
-    return changed
-
-
 def release_saved(now=None):
     """Nightly: apply saved points whose card month has arrived, within that
     month's limit. Anything that still does not fit moves to the next month."""
@@ -380,9 +369,23 @@ def band_from_grade(raw, board=None):
     return None
 
 
+def completion_for(card, row, s=None):
+    """(points, boost) for a confirmed band on a stage card (Playbook A8): the band's points, one band
+    up when 65 or more was earned on a card the student worked on. 30 is the top."""
+    s = s or settings()
+    passing = [b for b in sorted(_bands(), key=lambda b: _int(b['sort_order'])) if not b.get('is_pending')]
+    i = next(n for n, b in enumerate(passing) if b['band'] == row['band'])
+    boost = 0
+    if card.get('card_kind') == 'worked' and float(card.get('earned_score') or 0) >= _int(s.get('boost_threshold'), 65):
+        j = max(0, i - _int(s.get('boost_bands'), 1))
+        boost = 1 if j != i else 0
+        row = passing[j]
+    return min(_int(row['points']), _int(s.get('completion_max'), 30)), boost
+
+
 def apply_result(card_id, band, actor_id, doc_id=None):
-    """Desk confirmed a result (or a Skill Card offer, band='offer').
-    A fail stays pending; any verified pass gives the full completion points."""
+    """Desk confirmed a result band (or a Skill Card offer, band='offer').
+    Pending for fails; boost one band up at 65+ earned; a newer result only ever raises it."""
     s = settings()
     card = call_proc_one('sp_rv_card_get', card_id)
     if not card:
@@ -402,9 +405,8 @@ def apply_result(card_id, band, actor_id, doc_id=None):
             call_proc_one('sp_rv_card_save', card_id, None, 'pending', band, 0, 0, doc_id)
             refresh_index(card['user_id'], s)
             return {'result': 'pending', 'points': 0}
-        # Founder decision (28 Dec 2026): a verified degree completion marks memo gives the full 30.
-        boost = 0
-        pts, status = _int(s.get('completion_max'), 30), 'awarded'
+        pts, boost = completion_for(card, row, s)
+        status = 'awarded'
     if card.get('completion_status') == 'awarded' and pts <= _int(card.get('completion_points')):
         return {'result': 'kept', 'points': _int(card['completion_points'])}
     call_proc_one('sp_rv_card_save', card_id, None, status, band, boost, pts, doc_id)

@@ -87,9 +87,11 @@ def test_settings(db):
 
 def test_points_list_matches_playbook(db):
     got = {r['action_key']: r for r in rows(db, "SELECT * FROM score_actions")}
-    # The playbook's actions exactly, plus the old-engine points the founder asked to keep.
-    assert set(got) - set(ACTIONS) <= CARRIED
+    # The playbook's actions exactly: everything else is switched off (everyday activity earns Streak Points).
+    assert {k for k in got if got[k]['is_active']} - set(ACTIONS) == set()
+    assert not {k for k in CARRIED if k in got and got[k]['is_active']}
     assert set(ACTIONS) <= set(got)
+    assert all(got[k]['is_active'] for k in ACTIONS), 'a playbook action is switched off'
     for key, (pillar, pts, bonus, lt, lv, cards) in ACTIONS.items():
         r = got[key]
         assert (r['pillar'], r['points'], r['bonus_points'], r['limit_type'], r['limit_value']) == (pillar, pts, bonus, lt, lv), key
