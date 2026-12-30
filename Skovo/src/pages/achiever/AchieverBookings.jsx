@@ -670,13 +670,6 @@ function BookingDetail({ b, a, onUpdate }) {
       <div className="flex items-center justify-between gap-2 flex-wrap">
         <p className="text-xs text-slate-400">Requested: {b.created_at ? fmtDate(b.created_at) : '—'}</p>
         <div className="flex items-center gap-2 flex-wrap">
-          {b.meeting_link && (
-            <a href={b.meeting_link} target="_blank" rel="noopener noreferrer"
-              className="flex items-center gap-1.5 text-xs font-semibold px-3 py-1.5 rounded-lg text-white transition-all hover:opacity-90"
-              style={{ backgroundColor: '#059669' }}>
-              <Video size={11} /> Join
-            </a>
-          )}
           <button onClick={() => setChatOpen(true)}
             className="flex items-center gap-1.5 text-xs font-semibold px-3 py-1.5 rounded-lg text-white transition-all hover:opacity-90"
             style={{ backgroundColor: 'var(--accent)' }}>
