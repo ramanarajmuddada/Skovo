@@ -61,7 +61,15 @@ def speed_start(user_id):
     token = _sign({'u': user_id, 'speed': 1, 'q': ids, 'o': order, 's': datetime.datetime.utcnow().timestamp(),
                    'sec': secs})
     by = {q['id']: q for q in pick}
-    return {'token': token, 'seconds': secs, 'questions': [Q.student_view(by[i], order) for i in ids]}, None
+    return {'token': token, 'seconds': secs, 'questions': [_relabel(Q.student_view(by[i], order)) for i in ids]}, None
+
+
+def _relabel(view):
+    """Labels stay A, B, C, D in order; only the answer values are shuffled.
+    The answer a student sends is mapped back to the original key on submit."""
+    if view.get('type') == 'mcq':
+        view['options'] = [{'key': chr(65 + i), 'value': o['value']} for i, o in enumerate(view['options'])]
+    return view
 
 
 def speed_submit(user_id, token, answers):
@@ -71,6 +79,11 @@ def speed_submit(user_id, token, answers):
     elapsed = datetime.datetime.utcnow().timestamp() - float(data['s'])
     if elapsed > float(data['sec']) + 15:
         answers = {}                                         # too late: nothing counts
+    answers = dict(answers or {})
+    for qid, keys in (data.get('o') or {}).items():          # shown letter -> original key
+        a = str(answers.get(qid) or '').strip().upper()
+        if len(a) == 1 and 0 <= ord(a) - 65 < len(keys):
+            answers[qid] = keys[ord(a) - 65]
     qs = {}
     for qid in data['q']:
         r = _one("SELECT * FROM task_questions WHERE id = :i", i=qid)
