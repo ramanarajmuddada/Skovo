@@ -5,6 +5,7 @@ import FormSelect from '../../components/ui/FormSelect';
 import StatTile from '../../components/admin/StatTile';
 import { Tabs } from '../../components/admin/v1/AdminV1Kit';
 import React, { useEffect, useState, useCallback, useMemo } from 'react';
+import ReactDOM from 'react-dom';
 import {
   Clock, Plus, Trash2, X, Loader2, Check, AlertTriangle, CalendarDays, Repeat,
   Pencil, IndianRupee, BookOpen, Pause, Play, CalendarOff, CalendarPlus,
@@ -177,7 +178,7 @@ function OfferingModal({ initial, canCharge, onClose, onSaved, ranges = [], onGo
     finally { setSaving(false); }
   };
 
-  return (
+  return ReactDOM.createPortal(
     <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/40 sm:p-4" role="dialog" aria-modal="true">
       <div className="w-full sm:max-w-lg bg-white rounded-t-2xl sm:rounded-2xl max-h-[92vh] flex flex-col">
         <div className="flex items-center justify-between p-4 sm:p-5 border-b border-slate-100 shrink-0">
@@ -359,7 +360,8 @@ function OfferingModal({ initial, canCharge, onClose, onSaved, ranges = [], onGo
                   style={{ backgroundColor: 'var(--accent)' }}>{saving ? 'Saving…' : initial ? 'Save changes' : 'Create session'}</button>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }
 
