@@ -60,3 +60,22 @@ def test_deleted_community_takes_its_points_back(db, user):
     assert _earned(db, user) == 0
     db.session.execute(text("DELETE FROM `groups` WHERE id=:i"), {'i': g})
     db.session.commit()
+
+
+def test_finished_activities_show_as_done(db, user):
+    from portal.helpers import readiness_v21_tasks as T
+    _open(db, user, 'class_10')
+    rv.attach_card(user)
+    db.session.commit()
+    assert T.catalogue(user)['meta']['earned'] == []
+    g = str(uuid.uuid4())
+    db.session.execute(text("INSERT INTO `groups` (id, name) VALUES (:i, 'tmp')"), {'i': g})
+    db.session.commit()
+    score.award(user, score.COMMUNITY_CREATED, ref_id=g)
+    assert T.catalogue(user)['meta']['earned'] == ['created_community']
+    db.session.execute(text("UPDATE `groups` SET deleted_at=UTC_TIMESTAMP() WHERE id=:i"), {'i': g})
+    db.session.commit()
+    score.sync_ref(g)
+    assert T.catalogue(user)['meta']['earned'] == []      # undone: open again
+    db.session.execute(text("DELETE FROM `groups` WHERE id=:i"), {'i': g})
+    db.session.commit()

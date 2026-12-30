@@ -111,6 +111,9 @@ def _award(user_id, card, key, ref, label):
 
 # ── the list of tasks and where the student is ──────────────────────────────
 
+ACTIVITY_KEYS = ('finished_onboarding', 'completed_profile', 'uploaded_document', 'joined_community', 'created_community')
+
+
 def catalogue(user_id):
     card = (rv.active_card(user_id) or rv.attach_card(user_id)) if rv.enabled() else None
     if not card or not card.get('card_type'):
@@ -138,6 +141,9 @@ def catalogue(user_id):
         'has_exam_roadmap': bool(stored['exam_roadmap']), 'has_shortlist': bool(stored['shortlist']),
         'has_career_plan': bool(stored['career_plan']), 'has_portfolio': bool(stored['portfolio']),
     }
+    # Activities finished anywhere in the app (not through a form here): done once they have paid.
+    meta['earned'] = [k for k in ACTIVITY_KEYS
+                      if rv._int((rv.call_proc_one('sp_rv_card_action_count', card['id'], k, None) or {}).get('n')) > 0]
     rows = []
     for a in rv.call_proc('sp_rv_actions_list', card['card_type'], 1) or []:
         if a['checked_by'] == 'app' and a['action_key'] != 'mock_test':
