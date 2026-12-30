@@ -47,6 +47,16 @@ function isDone(t, meta) {
   return false;
 }
 
+// Finished one-time tasks leave the list. The roadmap stays until every step is done,
+// because its steps are ticked off from inside it.
+function isHidden(t, meta) {
+  const k = t.action_key;
+  if (k === 'set_goal') return !!meta.goal;
+  if (k === 'pick_domain') return !!meta.domain;
+  if (k === 'skill_roadmap') { const m = meta.roadmap?.milestones; return !!m?.length && m.every((x) => x.done); }
+  return false;
+}
+
 function note(t, meta) {
   const k = t.action_key;
   if (k === 'stream_explorer') return `${(meta.passed?.stream_explorer || []).length} of ${t.limit_value} modules passed`;
@@ -78,7 +88,7 @@ export default function ReadinessTasks({ onChanged }) {
       <p className="text-sm font-bold text-slate-800">Tasks you can do here</p>
       <p className="text-xs text-slate-500 mb-2">Finish them in the app and points are added straight away.</p>
       <ul className="divide-y divide-slate-100">
-        {data.tasks.map((t) => {
+        {data.tasks.filter((t) => !isHidden(t, meta)).map((t) => {
           const finished = isDone(t, meta);
           const blocked = (t.action_key === 'goal_update' && !meta.goal) || (t.action_key === 'domain_change' && !meta.domain)
                           || (ACTIVITY.includes(t.action_key) && finished);
