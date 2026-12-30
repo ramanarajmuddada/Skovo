@@ -3,8 +3,9 @@ import { useNavigate, Link } from 'react-router-dom';
 import { api, API_BASE_URL } from '../services/api';
 import FreeTimes from '../components/sessions/FreeTimes';
 import { Receipt, BookOpen, Calendar, Clock, IndianRupee, CheckCircle, XCircle,
-  X, Check, UserCheck, MessageSquare, Star, Send, Loader2, Video, Filter, FileText, PenTool } from 'lucide-react';
+  X, Check, UserCheck, MessageSquare, Star, Send, Loader2, Video, Filter, FileText, PenTool, Paperclip } from 'lucide-react';
 import { Tabs } from '../components/admin/v1/AdminV1Kit';
+import { ChatFileList, PendingFiles, uploadChatFile, CHAT_FILE_ACCEPT, CHAT_MAX_FILES } from '../components/v1/ChatFiles';
 import { Th, Td, TableShell, LoadingRows, EmptyState, Pagination, StatusBadge, ActionBtn, Avatar, ConfirmModal } from '../components/ui/TableComponents';
 import { StudentPage, FormSelect, DateRange } from '../components/ui/index.jsx';
 import { useMasters } from '../hooks/useMasters';
@@ -31,6 +32,24 @@ function ChatDrawer({ session, onClose }) {
   const [body,     setBody]     = useState('');
   const [loading,  setLoading]  = useState(true);
   const [sending,  setSending]  = useState(false);
+  const [files, setFiles] = useState([]);
+  const [uploading, setUploading] = useState(false);
+  const [fileError, setFileError] = useState('');
+  const fileRef = useRef(null);
+  const pickFile = async (e) => {
+    const picked = [...(e.target.files || [])];
+    e.target.value = '';
+    if (!picked.length) return;
+    setFileError(''); setUploading(true);
+    try {
+      for (const f of picked) {
+        if (files.length >= CHAT_MAX_FILES) { setFileError(`You can send up to ${CHAT_MAX_FILES} files at a time.`); break; }
+        const up = await uploadChatFile(api, f);
+        setFiles((cur) => (cur.length < CHAT_MAX_FILES ? [...cur, up] : cur));
+      }
+    } catch (err) { setFileError(err.message || 'Could not upload that file.'); }
+    finally { setUploading(false); }
+  };
   const bottomRef = useRef(null);
   const myId = (() => { try { const t = localStorage.getItem('access_token'); if (!t) return null; return JSON.parse(atob(t.split('.')[1])).sub; } catch { return null; } })();
 
@@ -46,11 +65,12 @@ function ChatDrawer({ session, onClose }) {
 
   const send = async (e) => {
     e.preventDefault();
-    if (!body.trim()) return;
+    if (!body.trim() && !files.length) return;
     setSending(true);
     try {
-      const { data } = await api.post(`/chat/sessions/${session.id}/messages`, { body: body.trim() });
-      if (data.bool) { setMessages(m => [...m, data.response]); setBody(''); }
+      const { data } = await api.post(`/chat/sessions/${session.id}/messages`, { body: body.trim(), attachments: files });
+      if (data.bool) { setMessages(m => [...m, data.response]); setBody(''); setFiles([]); setFileError(''); }
+      else setFileError(data.response?.message || 'Could not send.');
     } catch {} finally { setSending(false); }
   };
 
@@ -87,7 +107,8 @@ function ChatDrawer({ session, onClose }) {
               <div key={m.id} className={`flex ${mine ? 'justify-end' : 'justify-start'}`}>
                 <div className={`max-w-[75%] rounded-2xl px-3.5 py-2.5 ${mine ? 'text-white rounded-br-sm' : 'bg-slate-100 text-slate-900 rounded-bl-sm'}`}
                   style={mine ? { backgroundColor: 'var(--accent)' } : {}}>
-                  <p className="text-sm leading-snug">{m.body}</p>
+                  {m.body && <p className="text-sm leading-snug">{m.body}</p>}
+                  <ChatFileList files={m.attachments} mine={mine} />
                   <p className={`text-[10px] mt-1 ${mine ? 'text-white/60' : 'text-slate-400'}`}>{fmt(m.created_at)}</p>
                 </div>
               </div>
@@ -95,11 +116,18 @@ function ChatDrawer({ session, onClose }) {
           })}
           <div ref={bottomRef} />
         </div>
+        <PendingFiles files={files} onRemove={(i) => setFiles((cur) => cur.filter((_, k) => k !== i))} />
+        {fileError && <p className="px-4 pt-2 text-xs text-red-600 shrink-0">{fileError}</p>}
         <form onSubmit={send} className="flex items-center gap-2 px-4 py-3 border-t border-slate-100 shrink-0"
           style={{ paddingBottom: 'max(0.75rem, env(safe-area-inset-bottom))' }}>
+          <input ref={fileRef} type="file" accept={CHAT_FILE_ACCEPT} multiple onChange={pickFile} className="hidden" />
+          <button type="button" onClick={() => fileRef.current?.click()} disabled={uploading || files.length >= CHAT_MAX_FILES} aria-label="Attach an image or PDF"
+            className="min-h-11 min-w-11 rounded-xl flex items-center justify-center text-slate-500 bg-slate-50 border border-slate-200 shrink-0 disabled:opacity-40">
+            {uploading ? <Loader2 size={15} className="animate-spin" /> : <Paperclip size={15} />}
+          </button>
           <input value={body} onChange={e => setBody(e.target.value)} placeholder="Enter a message" maxLength={2000}
             className="flex-1 text-base bg-slate-50 border border-slate-200 rounded-xl min-h-11 px-3.5 py-2.5 focus:outline-none focus:border-transparent" />
-          <button type="submit" disabled={sending || !body.trim()} aria-label="Send"
+          <button type="submit" disabled={sending || uploading || (!body.trim() && !files.length)} aria-label="Send"
             className="min-h-11 min-w-11 rounded-xl flex items-center justify-center text-white shrink-0 disabled:opacity-40 transition-all hover:opacity-90"
             style={{ backgroundColor: 'var(--accent)' }}>
             {sending ? <Loader2 size={15} className="animate-spin" /> : <Send size={15} />}

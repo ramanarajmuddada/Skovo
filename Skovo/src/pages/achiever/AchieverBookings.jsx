@@ -3,7 +3,8 @@ import StatTile from '../../components/admin/StatTile';
 import { Tabs } from '../../components/admin/v1/AdminV1Kit';
 import { createPortal } from 'react-dom';
 import { useSearchParams } from 'react-router-dom';
-import { Clock, CheckCircle, XCircle, MessageSquare, ChevronDown, ChevronUp, Users, BookOpen, Send, Loader2, X, Video, PenTool, Search, BadgeCheck, Gift, Calendar } from 'lucide-react';
+import { ChatFileList, PendingFiles, uploadChatFile, CHAT_FILE_ACCEPT, CHAT_MAX_FILES } from '../../components/v1/ChatFiles';
+import { Paperclip, Clock, CheckCircle, XCircle, MessageSquare, ChevronDown, ChevronUp, Users, BookOpen, Send, Loader2, X, Video, PenTool, Search, BadgeCheck, Gift, Calendar } from 'lucide-react';
 import { achieverApi } from '../../services/api';
 import FreeTimes from '../../components/sessions/FreeTimes';
 import { CohortDetail } from '../../components/admin/AchieverCohortsPanel';
@@ -234,6 +235,24 @@ function AchieverChatDrawer({ sessionId, studentName, onClose }) {
   const [body, setBody] = useState('');
   const [loading, setLoading] = useState(true);
   const [sending, setSending] = useState(false);
+  const [files, setFiles] = useState([]);
+  const [uploading, setUploading] = useState(false);
+  const [fileError, setFileError] = useState('');
+  const fileRef = useRef(null);
+  const pickFile = async (e) => {
+    const picked = [...(e.target.files || [])];
+    e.target.value = '';
+    if (!picked.length) return;
+    setFileError(''); setUploading(true);
+    try {
+      for (const f of picked) {
+        if (files.length >= CHAT_MAX_FILES) { setFileError(`You can send up to ${CHAT_MAX_FILES} files at a time.`); break; }
+        const up = await uploadChatFile(achieverApi, f);
+        setFiles((cur) => (cur.length < CHAT_MAX_FILES ? [...cur, up] : cur));
+      }
+    } catch (err) { setFileError(err.message || 'Could not upload that file.'); }
+    finally { setUploading(false); }
+  };
   const bottomRef = useRef(null);
   const myId = (() => { try { const t = localStorage.getItem('achiever_access_token'); if (!t) return null; return JSON.parse(atob(t.split('.')[1])).sub; } catch { return null; } })();
 
@@ -253,12 +272,13 @@ function AchieverChatDrawer({ sessionId, studentName, onClose }) {
 
   const send = async (e) => {
     e.preventDefault();
-    if (!body.trim()) return;
+    if (!body.trim() && !files.length) return;
     setSending(true);
     try {
       const { data } = await achieverApi.post(
-        `/chat/sessions/${sessionId}/messages`, { body: body.trim() });
-      if (data.bool) { setMessages(m => [...m, data.response]); setBody(''); }
+        `/chat/sessions/${sessionId}/messages`, { body: body.trim(), attachments: files });
+      if (data.bool) { setMessages(m => [...m, data.response]); setBody(''); setFiles([]); setFileError(''); }
+      else setFileError(data.response?.message || 'Could not send.');
     } catch {}
     finally { setSending(false); }
   };
@@ -296,7 +316,8 @@ function AchieverChatDrawer({ sessionId, studentName, onClose }) {
                 <div key={m.id} className={`flex ${mine ? 'justify-end' : 'justify-start'}`}>
                   <div className={`max-w-[75%] rounded-2xl px-3.5 py-2.5 ${mine ? 'text-white rounded-br-sm' : 'bg-slate-100 text-slate-900 rounded-bl-sm'}`}
                     style={mine ? { backgroundColor: 'var(--accent)' } : {}}>
-                    <p className="text-sm leading-snug wrap-break-word">{m.body}</p>
+                    {m.body && <p className="text-sm leading-snug wrap-break-word">{m.body}</p>}
+                    <ChatFileList files={m.attachments} mine={mine} />
                     <p className={`text-[10px] mt-1 ${mine ? 'text-white/60' : 'text-slate-400'}`}>{fmt(m.created_at)}</p>
                   </div>
                 </div>
@@ -305,11 +326,18 @@ function AchieverChatDrawer({ sessionId, studentName, onClose }) {
           )}
           <div ref={bottomRef} />
         </div>
+        <PendingFiles files={files} onRemove={(i) => setFiles((cur) => cur.filter((_, k) => k !== i))} />
+        {fileError && <p className="px-4 pt-2 text-xs text-red-600 shrink-0">{fileError}</p>}
         <form onSubmit={send} className="flex items-center gap-2 px-4 py-3 border-t border-slate-100 shrink-0">
+          <input ref={fileRef} type="file" accept={CHAT_FILE_ACCEPT} multiple onChange={pickFile} className="hidden" />
+          <button type="button" onClick={() => fileRef.current?.click()} disabled={uploading || files.length >= CHAT_MAX_FILES} aria-label="Attach an image or PDF"
+            className="w-10 h-10 rounded-xl flex items-center justify-center text-slate-500 bg-slate-50 border border-slate-200 shrink-0 disabled:opacity-40">
+            {uploading ? <Loader2 size={15} className="animate-spin" /> : <Paperclip size={15} />}
+          </button>
           <input value={body} onChange={e => setBody(e.target.value)} placeholder="Type a message…"
             className="flex-1 text-sm bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 focus:outline-none"
             maxLength={2000} />
-          <button type="submit" disabled={sending || !body.trim()}
+          <button type="submit" disabled={sending || uploading || (!body.trim() && !files.length)}
             className="w-10 h-10 rounded-xl flex items-center justify-center text-white shrink-0 disabled:opacity-40 transition-all hover:opacity-90"
             style={{ backgroundColor: 'var(--accent)' }}>
             {sending ? <Loader2 size={15} className="animate-spin" /> : <Send size={15} />}

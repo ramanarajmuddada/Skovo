@@ -9,6 +9,31 @@ from portal.models import db
 from . import ns, logger
 
 
+CHAT_FILE_TYPES = ('png', 'jpg', 'jpeg', 'webp', 'gif', 'pdf')
+CHAT_MAX_FILES = 3
+
+
+def _clean_files(raw):
+    """Only images and PDFs this platform stored (made by /upload/), at most 3."""
+    from portal.helpers.storage import is_own_upload
+    files = []
+    for a in (raw or [])[:CHAT_MAX_FILES]:
+        url = str((a or {}).get('url') or '').strip()
+        ext = url.rsplit('.', 1)[-1].lower() if '.' in url else ''
+        if len(url) <= 500 and ext in CHAT_FILE_TYPES and is_own_upload(url, request.host):
+            files.append({'url': url, 'name': str((a or {}).get('name') or 'file')[:120]})
+    return files
+
+
+def _files_of(m):
+    import json
+    try:
+        v = json.loads(m.get('attachments')) if m.get('attachments') else []
+    except (ValueError, TypeError):
+        v = []
+    return v if isinstance(v, list) else []
+
+
 def _msg_dict(m):
     from portal.helpers.message_crypto import decrypt_message
     ca = m.get('created_at')
@@ -18,6 +43,7 @@ def _msg_dict(m):
         'sender_id': m.get('sender_id'),
         'sender_role': m.get('sender_role'),
         'body': decrypt_message(m.get('body')),
+        'attachments': _files_of(m),
         'is_read': bool(m.get('is_read')),
         'created_at': serialize_datetime(ca) if ca else None,
     }
@@ -73,21 +99,31 @@ class SessionMessageList(Resource):
 
             data = request.get_json() or {}
             body = (data.get('body') or '').strip()
-            if not body:
+            files = _clean_files(data.get('attachments'))
+            if data.get('attachments') and not files:
+                return jsonify(response={'message': 'Only images and PDFs can be sent.'}, status=400, bool=False)
+            if not body and not files:
                 return jsonify(response={'message': 'Message body cannot be empty.'}, status=400, bool=False)
             if len(body) > 2000:
                 return jsonify(response={'message': 'Message too long (max 2000 chars).'}, status=400, bool=False)
 
             # Mentor chat safety (feature-updates.md §16 item 12): no phone
             # numbers, no outside links, blocked words masked.
-            from portal.helpers import chat_safety
-            body, _flags, refuse = chat_safety.clean(body, allow_links=False)
-            if refuse:
-                return jsonify(response={'message': refuse}, status=400, bool=False)
+            if body:
+                from portal.helpers import chat_safety
+                body, _flags, refuse = chat_safety.clean(body, allow_links=False)
+                if refuse:
+                    return jsonify(response={'message': refuse}, status=400, bool=False)
 
             from portal.helpers.message_crypto import encrypt_message
             sender_role = 'mentor' if role in ('mentor', 'achiever') else 'student'
             msg = call_proc_one('sp_chat_message_create', str(uuid.uuid4()), session_id, user_id, sender_role, encrypt_message(body))
+            if files:
+                import json
+                from sqlalchemy import text
+                db.session.execute(text("UPDATE session_messages SET attachments = :a WHERE id = :i"),
+                                   {'a': json.dumps(files), 'i': msg['id']})
+                msg = dict(msg, attachments=json.dumps(files))
             db.session.commit()
 
             # Notify the other party

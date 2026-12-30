@@ -12,4 +12,5 @@ class SessionMessages(db.Model):
     sender_role = db.Column(db.String(20))   # student | mentor
     body        = db.Column(db.Text, nullable=False)
     is_read     = db.Column(db.Boolean, default=False)
+    attachments = db.Column(db.Text)         # JSON [{url, name}] -- images and PDFs
     created_at  = db.Column(db.DateTime, default=datetime.utcnow, index=True)
