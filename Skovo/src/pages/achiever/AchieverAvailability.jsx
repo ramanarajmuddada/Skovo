@@ -681,7 +681,7 @@ function DateChanges({ onChanged }) {
                   : `Extra ${fmt(r.start_time)} – ${fmt(r.end_time)}`}
               </span>
               <button onClick={() => remove(r)} aria-label="Remove change"
-                      className="ml-auto min-h-8 min-w-8 flex items-center justify-center rounded text-slate-300 hover:text-red-500 hover:bg-red-50"><Trash2 size={13} /></button>
+                      className="ml-auto min-h-8 min-w-8 flex items-center justify-center rounded text-black hover:text-red-500 hover:bg-red-50"><Trash2 size={13} /></button>
             </div>
           ))}
         </div>
